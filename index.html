@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Saudade - SI Loop Workshop Prototype</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: #f8fafc; color: #0f172a; max-width: 1040px; margin: 24px auto; padding: 0 18px 40px; }
+    header { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    h1 { font-size: 1.45rem; margin: 0; letter-spacing: -0.02em; }
+    .sub { color: #475569; margin: 4px 0 0; font-size: 0.92rem; }
+    .controls { display: flex; gap: 8px; flex-wrap: wrap; margin: 14px 0 18px; align-items: center; }
+    input[type="text"] { flex: 1; min-width: 260px; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.94rem; background: #fff; }
+    button { padding: 10px 15px; background: #0f172a; color: #fff; border: 0; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.9rem; }
+    button.secondary { background: #fff; color: #0f172a; border: 1px solid #cbd5e1; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    label.toggle { display: flex; align-items: center; gap: 6px; font-size: 0.86rem; color: #334155; background: #fff; padding: 8px 10px; border: 1px solid #e2e8f0; border-radius: 8px; }
+    .grid { display: grid; grid-template-columns: 1fr 340px; gap: 18px; align-items: start; }
+    @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+    .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px; }
+    canvas { width: 100%; height: auto; border-radius: 8px; border: 1px solid #cbd5e1; display: block; }
+    .hud { margin-top: 10px; padding: 10px 12px; background: #f1f5f9; border-radius: 8px; font-size: 0.88rem; color: #1e293b; }
+    .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; }
+    .ok { background: #dcfce7; color: #166534; }
+    .fail { background: #fee2e2; color: #991b1b; }
+    .info { background: #e0f2fe; color: #075985; margin-left: 6px; }
+    .attempt { margin-top: 10px; padding: 10px; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 0.83rem; }
+    .attempt pre { margin: 6px 0 0; white-space: pre-wrap; font-size: 0.77rem; background: #f8fafc; padding: 7px; border-radius: 6px; color: #334155; }
+    .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+    .stat { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px; text-align: center; }
+    .stat strong { display: block; font-size: 1rem; }
+    .stat span { font-size: 0.74rem; color: #64748b; }
+    .peer { margin-top: 18px; }
+    .peer h2 { font-size: 1rem; margin: 0 0 6px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Saudade: SI Loop Engineering Workshop Prototype</h1>
+      <p class="sub">Generate, verify via headless playtest bot, auto-repair spatial faults, and export to standalone HTML5.</p>
+    </div>
+  </header>
+  <div class="controls">
+    <input id="prompt" type="text" value="Walking past a warm bakery near the sunlit plaza at golden hour" />
+    <label class="toggle">
+      <input id="faultToggle" type="checkbox" checked />
+      Inject draft faults (demo repair)
+    </label>
+    <button id="runBtn">Run SI Loop</button>
+    <button id="exportBtn" class="secondary" disabled>Export Standalone HTML</button>
+  </div>
+  <div class="grid">
+    <div class="card">
+      <canvas id="game" width="576" height="432"></canvas>
+      <div class="hud" id="hud">Move with WASD or Arrow keys. Step onto a green doorway mat and press E to enter or exit.</div>
+    </div>
+    <div class="card">
+      <div id="status">Ready.</div>
+      <div class="stats" id="stats" style="display:none;"></div>
+      <div id="audit"></div>
+    </div>
+  </div>
+  <div class="card peer">
+    <h2>Workshop Peer-Evaluation Guardrail</h2>
+    <p class="sub" style="margin-bottom:10px;">Test constructive vs. dismissive peer reviews for the portfolio showcase.</p>
+    <div class="controls" style="margin:0;">
+      <input id="feedbackInput" type="text" value="I loved the warm lighting around the bakery and the keepsake note." />
+      <button id="feedbackBtn" class="secondary">Check Feedback</button>
+    </div>
+    <div id="feedbackResult" style="margin-top:10px; font-size:0.88rem;"></div>
+  </div>
+  <script type="module">
+    import { renderWorld } from './src/renderer.js';
+    const TILE = 36;
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const hud = document.getElementById('hud');
+    const exportBtn = document.getElementById('exportBtn');
+    const state = { world: null, mode: 'overworld', activeVenue: null, player: { x: 1, y: 10 }, collected: new Set() };
+    async function runLoop() {
+      const prompt = document.getElementById('prompt').value;
+      const injectDemoFaults = document.getElementById('faultToggle').checked;
+      const res = await fetch('/api/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt, injectDemoFaults }),
+      });
+      const data = await res.json();
+      const statusEl = document.getElementById('status');
+      const statsEl = document.getElementById('stats');
+      const auditEl = document.getElementById('audit');
+      if (data.status === 'blocked') {
+        statusEl.innerHTML = '<span class="badge fail">Input Guardrail Blocked</span>';
+        statsEl.style.display = 'none';
+        auditEl.innerHTML = `<div class="attempt"><strong>Violations:</strong><pre>${data.violations.join('\n')}</pre></div>`;
+        hud.textContent = data.redirectPrompt;
+        state.world = null;
+        exportBtn.disabled = true;
+        renderWorld(ctx, state, TILE);
+        return;
+      }
+      const ok = data.status === 'verified';
+      statusEl.innerHTML = `<span class="badge ${ok ? 'ok' : 'fail'}">${ok ? `Verified in ${data.attemptsUsed} attempt(s)` : 'Failed'}</span><span class="badge info">${data.provider}</span>`;
+      if (data.playtestReport) {
+        const r = data.playtestReport;
+        statsEl.style.display = 'grid';
+        statsEl.innerHTML = `
+          <div class="stat"><strong>${r.venuesVisited}/${r.totalVenues}</strong><span>Bot Venues</span></div>
+          <div class="stat"><strong>${r.totalSteps}</strong><span>Bot Steps</span></div>
+          <div class="stat"><strong>${r.antiTrapPassed ? 'PASS' : 'FAIL'}</strong><span>Anti-Trap</span></div>
+        `;
+      }
+      auditEl.innerHTML = data.auditTrail.map((step) => {
+        const diagText = step.diagnostics.map((d) => `[${d.code}] ${d.message}`).join('\n');
+        const repText = (step.repairNotes || []).join('\n');
+        return `<div class="attempt">
+          <strong>Attempt ${step.attempt}:</strong> ${step.valid ? 'PASS' : `FAIL (${step.diagnostics.length} issues)`}
+          ${repText ? `<pre>Repair applied:\n${repText}</pre>` : ''}
+          ${diagText ? `<pre>${diagText}</pre>` : ''}
+        </div>`;
+      }).join('');
+      state.world = data.world;
+      state.mode = 'overworld';
+      state.activeVenue = null;
+      state.collected = new Set();
+      state.player = data.world ? { ...data.world.spawn } : { x: 1, y: 10 };
+      exportBtn.disabled = !ok;
+      if (ok) {
+        hud.textContent = `Exploring ${data.world.neighborhood}. Walk to a green doorway mat and press E.`;
+      }
+      renderWorld(ctx, state, TILE);
+    }
+    async function exportGame() {
+      if (!state.world) return;
+      const res = await fetch('/api/export', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ world: state.world }),
+      });
+      if (!res.ok) return;
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'saudade-memory-game.html';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+    async function checkFeedback() {
+      const feedback = document.getElementById('feedbackInput').value;
+      const res = await fetch('/api/feedback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ feedback }),
+      });
+      const data = await res.json();
+      const el = document.getElementById('feedbackResult');
+      if (data.constructive) {
+        el.innerHTML = '<span class="badge ok">Approved</span> Constructive workshop feedback.';
+      } else {
+        el.innerHTML = `<span class="badge fail">Needs Reframing</span> ${data.issues.join(' ')} — ${data.suggestion}`;
+      }
+    }
+    function isBlocked(x, y) {
+      if (state.mode === 'overworld') {
+        const { width, height } = state.world.grid;
+        if (x < 0 || y < 0 || x >= width || y >= height) return true;
+        return state.world.venues.some((v) => x >= v.x && x < v.x + v.w && y >= v.y && y < v.y + v.h);
+      }
+      const intr = state.activeVenue.interior;
+      if (x < 0 || y < 0 || x >= intr.width || y >= intr.height) return true;
+      return (intr.obstacles || []).some((o) => o.x === x && o.y === y);
+    }
+    function checkKeepsake() {
+      if (state.mode !== 'interior') return;
+      const ks = state.activeVenue.interior.keepsake;
+      if (state.player.x === ks.x && state.player.y === ks.y && !state.collected.has(state.activeVenue.id)) {
+        state.collected.add(state.activeVenue.id);
+        hud.textContent = `Collected keepsake: ${ks.label} (${state.collected.size}/${state.world.venues.length}). Press E on green mat to exit.`;
+      }
+    }
+    window.addEventListener('keydown', (e) => {
+      if (!state.world || document.activeElement?.tagName === 'INPUT') return;
+      const moves = { ArrowUp: [0, -1], w: [0, -1], ArrowDown: [0, 1], s: [0, 1], ArrowLeft: [-1, 0], a: [-1, 0], ArrowRight: [1, 0], d: [1, 0] };
+      if (moves[e.key]) {
+        e.preventDefault();
+        const [dx, dy] = moves[e.key];
+        const nx = state.player.x + dx;
+        const ny = state.player.y + dy;
+        if (!isBlocked(nx, ny)) {
+          state.player = { x: nx, y: ny };
+          checkKeepsake();
+          renderWorld(ctx, state, TILE);
+        }
+      } else if (e.key.toLowerCase() === 'e') {
+        if (state.mode === 'overworld') {
+          const venue = state.world.venues.find((v) => v.doorExit.x === state.player.x && v.doorExit.y === state.player.y);
+          if (venue) {
+            state.mode = 'interior';
+            state.activeVenue = venue;
+            state.player = { ...venue.interior.entrance };
+            hud.textContent = `${venue.name} (${venue.interior.host.name}): "${venue.interior.hostGreeting}"`;
+            renderWorld(ctx, state, TILE);
+          }
+        } else {
+          const intr = state.activeVenue.interior;
+          if (state.player.x === intr.entrance.x && state.player.y === intr.entrance.y) {
+            state.player = { ...state.activeVenue.doorExit };
+            hud.textContent = `${state.activeVenue.memory} (${state.collected.size}/${state.world.venues.length} keepsakes)`;
+            state.mode = 'overworld';
+            state.activeVenue = null;
+            renderWorld(ctx, state, TILE);
+          }
+        }
+      }
+    });
+    document.getElementById('runBtn').addEventListener('click', runLoop);
+    document.getElementById('exportBtn').addEventListener('click', exportGame);
+    document.getElementById('feedbackBtn').addEventListener('click', checkFeedback);
+    runLoop();
+  </script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "name": "saudade-si-loop-prototype",
+  "version": "0.2.0",
+  "type": "module",
+  "description": "Saudade GSoC 2027 code challenge: feedback-driven SI loop, headless playtest verifier, dual guardrails, and standalone HTML5 exporter.",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test tests/siLoop.test.js"
+  }
+}
