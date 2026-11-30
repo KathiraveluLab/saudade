@@ -265,7 +265,7 @@ async function runLiveLlmBenchmark() {
   let passAt3 = 0;
   for (const item of samplePrompts) {
     const t0 = performance.now();
-    const res = await runSiLoop(item.text, { maxAttempts: 3, provider: 'auto' });
+    const res = await runSiLoop(item.text, { maxAttempts: 3, provider: 'auto', allowFallback: false });
     const elapsedMs = performance.now() - t0;
     if (res.status === 'verified') {
       passAt3++;

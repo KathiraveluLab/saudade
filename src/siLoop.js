@@ -290,8 +290,8 @@ Include 2 to 3 non-overlapping venues with reachable doorways and interiors. No 
     previousDiagnostics.length === 0
       ? `Generate a cozy neighborhood world for this memory: "${memoryPrompt}"`
       : `Repair this world JSON to fix ALL verification diagnostics.\nDiagnostics:\n${JSON.stringify(previousDiagnostics, null, 2)}\nPrevious JSON:\n${JSON.stringify(previousWorld)}`;
-  if (provider === 'gemini' && process.env.GEMINI_API_KEY) {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(process.env.GEMINI_API_KEY)}`;
+  if (provider === 'gemini' && (process.env.GEMINI_API_KEY || "").trim()) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent((process.env.GEMINI_API_KEY || "").trim())}`;
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -300,17 +300,17 @@ Include 2 to 3 non-overlapping venues with reachable doorways and interiors. No 
         generationConfig: { responseMimeType: 'application/json' },
       }),
     });
-    if (!res.ok) throw new Error(`Gemini API HTTP ${res.status}`);
+    if (!res.ok) { const detail = await res.text(); throw new Error(`Gemini API HTTP ${res.status}: ${detail.slice(0, 180)}`); }
     const data = await res.json();
     const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
     return JSON.parse(text);
   }
-  if (provider === 'groq' && process.env.GROQ_API_KEY) {
+  if (provider === 'groq' && (process.env.GROQ_API_KEY || "").trim()) {
     const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${process.env.GROQ_API_KEY}`,
+        Authorization: `Bearer ${(process.env.GROQ_API_KEY || "").trim()}`,
       },
       body: JSON.stringify({
         model: 'llama-3.3-70b-versatile',
@@ -321,7 +321,7 @@ Include 2 to 3 non-overlapping venues with reachable doorways and interiors. No 
         ],
       }),
     });
-    if (!res.ok) throw new Error(`Groq API HTTP ${res.status}`);
+    if (!res.ok) { const detail = await res.text(); throw new Error(`Groq API HTTP ${res.status}: ${detail.slice(0, 180)}`); }
     const data = await res.json();
     return JSON.parse(data.choices?.[0]?.message?.content || '{}');
   }
@@ -329,7 +329,7 @@ Include 2 to 3 non-overlapping venues with reachable doorways and interiors. No 
 }
 export async function runSiLoop(
   memoryPrompt,
-  { maxAttempts = 4, provider = 'auto', injectDemoFaults = true, customGenerator = null } = {},
+  { maxAttempts = 4, provider = 'auto', injectDemoFaults = true, allowFallback = true, customGenerator = null } = {},
 ) {
   const auditTrail = [];
   // Gate 0: Positive-memory input guardrail
@@ -347,8 +347,8 @@ export async function runSiLoop(
   }
   let resolvedProvider = provider;
   if (provider === 'auto') {
-    if (process.env.GEMINI_API_KEY) resolvedProvider = 'gemini';
-    else if (process.env.GROQ_API_KEY) resolvedProvider = 'groq';
+    if ((process.env.GEMINI_API_KEY || "").trim()) resolvedProvider = 'gemini';
+    else if ((process.env.GROQ_API_KEY || "").trim()) resolvedProvider = 'groq';
     else resolvedProvider = 'offline-solver';
   }
   let candidate = null;
