@@ -1,6 +1,6 @@
 # Saudade SI Loop Prototype - Empirical Benchmark Report
 
-Generated: 2026-11-30T15:47:22.508Z | Node.js v24.22.1 | Seed: 2027
+Generated: 2026-12-01T13:03:09.265Z | Node.js v24.22.1 | Seed: 2027
 
 ## 1. Guardrail Evaluation (Labeled Corpus)
 
@@ -26,8 +26,8 @@ Generated: 2026-11-30T15:47:22.508Z | Node.js v24.22.1 | Seed: 2027
 | unsafe_text_and_emoji | 20 | 100.0% | 100.0% | 2.00 | 54.0 | 100.0% |
 | compound_multi_fault | 20 | 100.0% | 100.0% | 2.00 | 52.0 | 100.0% |
 
-- Verifier latency: median **0.142 ms**, P95 **0.562 ms**
-- Repair solver latency: median **0.162 ms**, P95 **0.431 ms**
+- Verifier latency: median **0.103 ms**, P95 **0.261 ms**
+- Repair solver latency: median **0.102 ms**, P95 **0.219 ms**
 
 ## 3. Standalone HTML5 Exporter (GitHub Pages Readiness)
 
@@ -35,7 +35,7 @@ Generated: 2026-11-30T15:47:22.508Z | Node.js v24.22.1 | Seed: 2027
 | :--- | :--- |
 | Unverified world rejection rate (20 broken worlds) | 100.0% |
 | Verified worlds compiled | 20/20 |
-| Compile latency (mean / P95) | 0.221 ms / 0.345 ms |
+| Compile latency (mean / P95) | 0.134 ms / 0.215 ms |
 | Standalone single-file HTML bundle size (mean / max) | 11.69 KB / 11.69 KB |
 
 ## 4. Live LLM Mode

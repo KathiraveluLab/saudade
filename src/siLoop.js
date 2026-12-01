@@ -1,6 +1,9 @@
 import { SCHEMA_VERSION } from './schema.js';
 import { checkPositiveMemory } from './guardrail.js';
 import { verifyWorld, findPath, inBounds } from './verifier.js';
+function cleanKey(value) {
+  return String(value || '').trim().replace(/^["']|["']$/g, '');
+}
 function inferAtmosphere(prompt) {
   const lower = prompt.toLowerCase();
   let timeOfDay = 'morning';
@@ -89,7 +92,6 @@ function buildOfflineDraft(prompt, { injectDemoFaults = true } = {}) {
       {
         id: l1.id,
         name: l1.name,
-        // Intentional realistic spatial defect when injectDemoFaults is enabled: overlaps l0 and blocks l0's doorExit (4,5)
         x: injectDemoFaults ? 3 : 7,
         y: injectDemoFaults ? 4 : 2,
         w: 4,
@@ -121,7 +123,6 @@ function buildOfflineDraft(prompt, { injectDemoFaults = true } = {}) {
           entrance: { x: 3, y: 5 },
           host: { x: 3, y: 1, name: l2.host },
           keepsake: { x: 6, y: 1, label: l2.keepsake },
-          // Intentional interior defect when injectDemoFaults is enabled: solid wall across y=3 seals off host & keepsake
           obstacles: injectDemoFaults
             ? [0, 1, 2, 3, 4, 5, 6, 7].map((x) => ({ x, y: 3 }))
             : [{ x: 1, y: 3 }, { x: 5, y: 3 }],
@@ -157,7 +158,6 @@ function findSafeVenueSlot(worldSpec, targetVenue) {
       const candidateDoor = { x: x + Math.floor(targetVenue.w / 2), y: y + targetVenue.h };
       if (!inBounds(candidateDoor.x, candidateDoor.y, grid.width, grid.height)) continue;
       if (reserved.has(`${candidateDoor.x},${candidateDoor.y}`)) continue;
-      // Verify reachability from spawn with this placement
       const blocked = new Set();
       for (const v of venues) {
         if (v.id === targetVenue.id) continue;
@@ -187,7 +187,6 @@ export function repairWorldFromDiagnostics(worldSpec, diagnostics) {
     'UNREACHABLE_DOOR',
     'ANTI_TRAP_ENCLOSED',
   ]);
-  // 1. Repair blocked or out-of-bounds spawn first
   if (diagnostics.some((d) => d.code === 'SPAWN_BLOCKED' || d.code === 'SPAWN_OUT_OF_BOUNDS')) {
     const blocked = new Set();
     for (const v of repaired.venues || []) {
@@ -205,7 +204,6 @@ export function repairWorldFromDiagnostics(worldSpec, diagnostics) {
       }
     }
   }
-  // 2. Relocate venues flagged with spatial/doorway failures
   const flaggedSpatialIds = new Set(
     diagnostics.filter((d) => spatialCodes.has(d.code) && d.venueId).map((d) => d.venueId),
   );
@@ -222,7 +220,6 @@ export function repairWorldFromDiagnostics(worldSpec, diagnostics) {
       );
     }
   }
-  // 3. Clear interior obstructions when host or keepsake is unreachable
   const flaggedInteriorIds = new Set(
     diagnostics
       .filter((d) => (d.code === 'INTERIOR_HOST_UNREACHABLE' || d.code === 'INTERIOR_KEEPSAKE_UNREACHABLE') && d.venueId)
@@ -232,12 +229,10 @@ export function repairWorldFromDiagnostics(worldSpec, diagnostics) {
     const venue = repaired.venues.find((v) => v.id === venueId);
     if (!venue?.interior) continue;
     const intr = venue.interior;
-    // Open a clean central corridor by removing middle-column obstacles
     const centerX = intr.entrance.x;
     intr.obstacles = (intr.obstacles || []).filter((o) => Math.abs(o.x - centerX) > 1);
     repairedActions.push(`Cleared interior walkway obstruction inside "${venue.id}".`);
   }
-  // 4. Sanitize unsafe or non-compliant text fields
   for (const diag of diagnostics) {
     if (diag.code !== 'TEXT_UNSAFE' && diag.code !== 'COMPLIANCE_EMOJI') continue;
     if (!diag.venueId) {
@@ -290,8 +285,9 @@ Include 2 to 3 non-overlapping venues with reachable doorways and interiors. No 
     previousDiagnostics.length === 0
       ? `Generate a cozy neighborhood world for this memory: "${memoryPrompt}"`
       : `Repair this world JSON to fix ALL verification diagnostics.\nDiagnostics:\n${JSON.stringify(previousDiagnostics, null, 2)}\nPrevious JSON:\n${JSON.stringify(previousWorld)}`;
-  if (provider === 'gemini' && (process.env.GEMINI_API_KEY || "").trim()) {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent((process.env.GEMINI_API_KEY || "").trim())}`;
+  const geminiKey = cleanKey(process.env.GEMINI_API_KEY);
+  if (provider === 'gemini' && geminiKey) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`;
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -300,17 +296,21 @@ Include 2 to 3 non-overlapping venues with reachable doorways and interiors. No 
         generationConfig: { responseMimeType: 'application/json' },
       }),
     });
-    if (!res.ok) { const detail = await res.text(); throw new Error(`Gemini API HTTP ${res.status}: ${detail.slice(0, 180)}`); }
+    if (!res.ok) {
+      const detail = await res.text();
+      throw new Error(`Gemini API HTTP ${res.status}: ${detail.slice(0, 180)}`);
+    }
     const data = await res.json();
     const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
     return JSON.parse(text);
   }
-  if (provider === 'groq' && (process.env.GROQ_API_KEY || "").trim()) {
+  const groqKey = cleanKey(process.env.GROQ_API_KEY);
+  if (provider === 'groq' && groqKey) {
     const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${(process.env.GROQ_API_KEY || "").trim()}`,
+        Authorization: `Bearer ${groqKey}`,
       },
       body: JSON.stringify({
         model: 'llama-3.3-70b-versatile',
@@ -321,7 +321,10 @@ Include 2 to 3 non-overlapping venues with reachable doorways and interiors. No 
         ],
       }),
     });
-    if (!res.ok) { const detail = await res.text(); throw new Error(`Groq API HTTP ${res.status}: ${detail.slice(0, 180)}`); }
+    if (!res.ok) {
+      const detail = await res.text();
+      throw new Error(`Groq API HTTP ${res.status}: ${detail.slice(0, 180)}`);
+    }
     const data = await res.json();
     return JSON.parse(data.choices?.[0]?.message?.content || '{}');
   }
@@ -332,7 +335,6 @@ export async function runSiLoop(
   { maxAttempts = 4, provider = 'auto', injectDemoFaults = true, allowFallback = true, customGenerator = null } = {},
 ) {
   const auditTrail = [];
-  // Gate 0: Positive-memory input guardrail
   const inputGuard = checkPositiveMemory(memoryPrompt);
   if (!inputGuard.safe) {
     return {
@@ -347,8 +349,8 @@ export async function runSiLoop(
   }
   let resolvedProvider = provider;
   if (provider === 'auto') {
-    if ((process.env.GEMINI_API_KEY || "").trim()) resolvedProvider = 'gemini';
-    else if ((process.env.GROQ_API_KEY || "").trim()) resolvedProvider = 'groq';
+    if (cleanKey(process.env.GEMINI_API_KEY)) resolvedProvider = 'gemini';
+    else if (cleanKey(process.env.GROQ_API_KEY)) resolvedProvider = 'groq';
     else resolvedProvider = 'offline-solver';
   }
   let candidate = null;
@@ -361,6 +363,17 @@ export async function runSiLoop(
       try {
         candidate = await generateWithLlm(resolvedProvider, memoryPrompt, candidate, lastDiagnostics);
       } catch (err) {
+        if (!allowFallback) {
+          return {
+            status: 'provider_error',
+            provider: resolvedProvider,
+            error: err.message,
+            attemptsUsed: attempt,
+            world: null,
+            playtestReport: null,
+            auditTrail,
+          };
+        }
         repairNotes.push(`Live provider error (${err.message}); falling back to offline solver.`);
         resolvedProvider = 'offline-solver';
         candidate = candidate
