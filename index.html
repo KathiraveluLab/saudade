@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Saudade: verify and repair with you in the loop</title>
+<style>
+  body { font: 15px/1.4 system-ui, sans-serif; margin: 24px; color: #222; max-width: 980px; }
+  .row { display: flex; gap: 24px; align-items: flex-start; flex-wrap: wrap; }
+  canvas { border: 1px solid #999; cursor: crosshair; }
+  fieldset { margin: 0 0 12px; }
+  #log { white-space: pre-wrap; background: #f4f4f4; padding: 10px; min-height: 60px; }
+  .ask { color: #a33; }
+</style>
+</head>
+<body>
+<h1 id="title"></h1>
+<p id="memory"></p>
+<div class="row">
+  <canvas id="map" width="640" height="480" aria-label="Map of the world. Pick a place, then click a cell to put it there."></canvas>
+  <div>
+    <fieldset>
+      <legend>Put a place where you remember it</legend>
+      <label>Place <select id="movePlace"></select></label>
+      <p>Then click the map where its top-left corner should be. It gets locked (thick border).</p>
+    </fieldset>
+    <fieldset>
+      <legend>Tell it two places were close</legend>
+      <label><select id="nearA"></select></label> and <label><select id="nearB"></select></label>
+      within <input id="steps" type="number" value="6" min="1" style="width:4em"> steps<br>
+      <label>In your words <input id="said" placeholder="I ran to the bakery for bread"></label>
+      <button id="addNear">Add</button>
+    </fieldset>
+    <div id="log" role="status"></div>
+  </div>
+</div>
+<script type="module">
+import { verify, doorOf } from './src/world.js';
+import { applyEdit } from './src/loop.js';
+
+const CELL = 40;
+const canvas = document.getElementById('map');
+const ctx = canvas.getContext('2d');
+const log = document.getElementById('log');
+let world = await (await fetch('./examples/grandmas-village.json')).json();
+
+document.getElementById('title').textContent = world.title;
+document.getElementById('memory').textContent = world.memory;
+for (const id of ['movePlace', 'nearA', 'nearB']) {
+  document.getElementById(id).replaceChildren(...world.places.map((p) => new Option(p.name, p.id)));
+}
+
+function draw() {
+  ctx.fillStyle = '#e8e2d0';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.strokeStyle = '#d4ccb4';
+  for (let x = 0; x <= world.width; x++) { ctx.beginPath(); ctx.moveTo(x * CELL, 0); ctx.lineTo(x * CELL, world.height * CELL); ctx.stroke(); }
+  for (let y = 0; y <= world.height; y++) { ctx.beginPath(); ctx.moveTo(0, y * CELL); ctx.lineTo(world.width * CELL, y * CELL); ctx.stroke(); }
+  for (const p of world.places) {
+    ctx.fillStyle = '#9fb6cf';
+    ctx.fillRect(p.x * CELL, p.y * CELL, p.w * CELL, p.h * CELL);
+    ctx.lineWidth = p.locked ? 4 : 1;
+    ctx.strokeStyle = '#223';
+    ctx.strokeRect(p.x * CELL, p.y * CELL, p.w * CELL, p.h * CELL);
+    const d = doorOf(p);
+    ctx.fillStyle = '#7a4b22';
+    ctx.fillRect(d.x * CELL + 12, d.y * CELL + 12, CELL - 24, CELL - 24);
+    ctx.fillStyle = '#111';
+    ctx.font = '13px system-ui';
+    ctx.fillText(p.name, p.x * CELL + 4, p.y * CELL + 16);
+  }
+  ctx.lineWidth = 1;
+  ctx.fillStyle = '#2a7';
+  ctx.beginPath();
+  ctx.arc(world.spawn.x * CELL + CELL / 2, world.spawn.y * CELL + CELL / 2, 12, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function run(edit) {
+  let r;
+  try {
+    r = applyEdit(world, edit);
+  } catch (err) {
+    log.className = 'ask';
+    log.textContent = err.message;
+    return;
+  }
+  if (r.ok) {
+    world = r.world;
+    log.className = '';
+    log.textContent = r.moved.length
+      ? 'Done. To make it work I moved: ' + r.moved.map((m) => `${m.name} (${m.from.x},${m.from.y}) -> (${m.to.x},${m.to.y})`).join(', ')
+      : 'Done. Nothing else had to move.';
+  } else {
+    log.className = 'ask';
+    log.textContent = 'I could not make this work without moving something you placed:\n- ' + r.ask.join('\n- ') +
+      '\nNothing was changed. Try moving one of these yourself.';
+  }
+  draw();
+}
+
+canvas.addEventListener('click', (e) => {
+  const box = canvas.getBoundingClientRect();
+  run({ type: 'move', id: document.getElementById('movePlace').value, x: Math.floor((e.clientX - box.left) / CELL), y: Math.floor((e.clientY - box.top) / CELL) });
+});
+document.getElementById('addNear').addEventListener('click', () => run({
+  type: 'near',
+  a: document.getElementById('nearA').value,
+  b: document.getElementById('nearB').value,
+  maxSteps: Number(document.getElementById('steps').value),
+  said: document.getElementById('said').value.trim() || undefined,
+}));
+
+draw();
+log.textContent = verify(world).length ? 'This world has problems.' : 'Pick a place and click the map, or add something you remember.';
+</script>
+</body>
+</html>

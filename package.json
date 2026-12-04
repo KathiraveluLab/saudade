@@ -1,0 +1,12 @@
+{
+  "name": "saudade",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Human-in-the-loop verify and repair loop for memory-based game worlds.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "scripts": {
+    "start": "node serve.js",
+    "test": "node --test tests/loop.test.js"
+  }
+}

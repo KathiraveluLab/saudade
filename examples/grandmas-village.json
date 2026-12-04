@@ -1,0 +1,16 @@
+{
+  "title": "Grandma's village",
+  "memory": "Summer afternoons at my grandma's house. I ran to the bakery for warm bread, then waited by the old well for my friends.",
+  "width": 16,
+  "height": 12,
+  "spawn": { "x": 1, "y": 10 },
+  "places": [
+    { "id": "grandma-house", "name": "Grandma's house", "x": 2, "y": 2, "w": 3, "h": 3, "door": { "dx": 1, "dy": 3 }, "locked": true },
+    { "id": "bakery", "name": "Bakery", "x": 7, "y": 2, "w": 3, "h": 2, "door": { "dx": 1, "dy": 2 } },
+    { "id": "well", "name": "Old well", "x": 7, "y": 7, "w": 2, "h": 2, "door": { "dx": 0, "dy": -1 } },
+    { "id": "school", "name": "School", "x": 11, "y": 5, "w": 4, "h": 3, "door": { "dx": 1, "dy": 3 } }
+  ],
+  "constraints": [
+    { "type": "near", "a": "grandma-house", "b": "bakery", "maxSteps": 8, "said": "I ran to the bakery for warm bread" }
+  ]
+}
