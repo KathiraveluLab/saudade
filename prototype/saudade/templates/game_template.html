@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>__SAUDADE_TITLE__ - Saudade Memory Game</title>
+  <style>
+    :root {
+      --bg: #f6f2ea;
+      --panel: #ffffff;
+      --ink: #1f2937;
+      --muted: #52606d;
+      --accent: #1b4d89;
+      --ok: #15803d;
+      --warn: #b45309;
+      --border: #d9d2c5;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Georgia, "Times New Roman", serif;
+      background: var(--bg);
+      color: var(--ink);
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+    header {
+      padding: 12px 20px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+    header h1 { margin: 0; font-size: 1.25rem; }
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-family: system-ui, sans-serif;
+      font-size: 0.78rem;
+      background: #e6eef8;
+      color: var(--accent);
+      border: 1px solid #bfd3ec;
+    }
+    main {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 330px;
+      gap: 16px;
+      padding: 16px 20px;
+      flex: 1;
+    }
+    @media (max-width: 960px) {
+      main { grid-template-columns: 1fr; }
+    }
+    .canvas-wrap {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    canvas {
+      width: 100%;
+      height: auto;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      display: block;
+    }
+    .controls {
+      font-family: system-ui, sans-serif;
+      font-size: 0.85rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    aside {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-family: system-ui, sans-serif;
+      font-size: 0.9rem;
+    }
+    .card h2 {
+      margin: 0 0 8px;
+      font-family: Georgia, serif;
+      font-size: 1.02rem;
+    }
+    button {
+      background: var(--accent);
+      color: #fff;
+      border: 0;
+      border-radius: 6px;
+      padding: 7px 12px;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: #eef2f7;
+      color: var(--ink);
+      border: 1px solid var(--border);
+    }
+    textarea {
+      width: 100%;
+      min-height: 68px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px;
+      font-family: system-ui, sans-serif;
+      font-size: 0.86rem;
+      resize: vertical;
+    }
+    .status-msg { font-size: 0.84rem; margin-top: 6px; }
+    .status-ok { color: var(--ok); }
+    .status-warn { color: var(--warn); }
+    ul.clean { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; }
+    ul.clean li {
+      padding: 6px 8px;
+      border-radius: 6px;
+      background: #faf7f2;
+      border: 1px solid #ebe4d8;
+      font-size: 0.84rem;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1 id="world-title">__SAUDADE_TITLE__</h1>
+      <span class="badge" id="world-mode"></span>
+      <span class="badge" id="world-mood"></span>
+    </div>
+    <div>
+      <button class="secondary" id="toggle-mood-btn">Cycle Time Mood</button>
+      <button class="secondary" id="reset-pos-btn">Return to Spawn</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="canvas-wrap">
+      <canvas id="game-canvas" width="900" height="580"></canvas>
+      <div class="controls">
+        <span>Move: <strong>WASD / Arrows</strong> or <strong>Click</strong> | Interact / Enter / Exit: <strong>E</strong></span>
+        <span id="hud-location">Overworld</span>
+      </div>
+      <div class="card" id="dialogue-box" style="margin:0;">
+        <strong>Explorer Log:</strong> <span id="status-line">Explore the neighborhood and step up to any doorway!</span>
+      </div>
+    </section>
+
+    <aside>
+      <div class="card">
+        <h2>Memory Album (<span id="mem-count">0</span>)</h2>
+        <p id="source-summary" style="color:var(--muted); margin-top:0; font-size:0.84rem;"></p>
+        <ul class="clean" id="memory-list"></ul>
+      </div>
+
+      <div class="card">
+        <h2>Workshop Peer Reflection</h2>
+        <p style="color:var(--muted); font-size:0.82rem; margin-top:0;">
+          Share an appreciative, specific note for the creator. Guardrails check for respectful, constructive feedback.
+        </p>
+        <textarea id="peer-input" placeholder="e.g. I loved the warm golden-hour atmosphere and the keepsake at the bakery..."></textarea>
+        <div style="margin-top:8px; display:flex; gap:8px; align-items:center;">
+          <button id="peer-submit-btn">Post Reflection</button>
+        </div>
+        <div class="status-msg" id="peer-status"></div>
+        <ul class="clean" id="peer-list" style="margin-top:8px;"></ul>
+      </div>
+    </aside>
+  </main>
+
+  <script id="saudade-world-data" type="application/json">__SAUDADE_WORLD_JSON__</script>
+  <script>
+    (function () {
+      const WORLD = JSON.parse(document.getElementById("saudade-world-data").textContent);
+      const canvas = document.getElementById("game-canvas");
+      const ctx = canvas.getContext("2d");
+
+      const PLAYER_RADIUS = 13;
+      const INTERIOR_W = 760;
+      const INTERIOR_H = 460;
+      const MOODS = ["morning", "afternoon", "golden_hour", "lantern_evening"];
+
+      const state = {
+        mode: "overworld",
+        mood: WORLD.mood || "golden_hour",
+        activeVenue: null,
+        player: { x: WORLD.playerSpawn.x, y: WORLD.playerSpawn.y, vx: 0, vy: 0, target: null },
+        memoriesUnlocked: new Set(),
+        peerReflections: [],
+        keys: new Set(),
+        status: "Explore the neighborhood and press [E] near a doorway or keepsake."
+      };
+
+      document.getElementById("world-title").textContent = WORLD.title;
+      document.getElementById("world-mode").textContent = WORLD.mode.replace("_", " ");
+      document.getElementById("world-mood").textContent = state.mood.replace("_", " ");
+      document.getElementById("source-summary").textContent = WORLD.sourceSummary;
+
+      function circleIntersectsRect(cx, cy, r, rx, ry, rw, rh) {
+        const nx = Math.max(rx, Math.min(cx, rx + rw));
+        const ny = Math.max(ry, Math.min(cy, ry + rh));
+        const dx = cx - nx;
+        const dy = cy - ny;
+        return dx * dx + dy * dy < r * r;
+      }
+
+      function isOverworldValid(x, y) {
+        const bw = WORLD.bounds.width;
+        const bh = WORLD.bounds.height;
+        if (x < PLAYER_RADIUS || x > bw - PLAYER_RADIUS || y < PLAYER_RADIUS || y > bh - PLAYER_RADIUS) return false;
+        return !WORLD.venues.some((v) => circleIntersectsRect(x, y, PLAYER_RADIUS, v.x, v.y, v.w, v.h));
+      }
+
+      function isInteriorValid(x, y, venue) {
+        if (x < PLAYER_RADIUS + 16 || x > INTERIOR_W - PLAYER_RADIUS - 16) return false;
+        if (y < PLAYER_RADIUS + 16 || y > INTERIOR_H - PLAYER_RADIUS - 16) return false;
+        const interior = venue.interior || {};
+        const rects = [...(interior.obstacles || [])];
+        if (interior.counter) rects.push(interior.counter);
+        return !rects.some((r) => circleIntersectsRect(x, y, PLAYER_RADIUS, r.x, r.y, r.w, r.h));
+      }
+
+      function renderMemoryList() {
+        const list = document.getElementById("memory-list");
+        list.innerHTML = "";
+        document.getElementById("mem-count").textContent = `${state.memoriesUnlocked.size} / ${WORLD.venues.length}`;
+        for (const v of WORLD.venues) {
+          const li = document.createElement("li");
+          const unlocked = state.memoriesUnlocked.has(v.memory.id);
+          if (unlocked) {
+            const titleEl = document.createElement("strong");
+            titleEl.textContent = `${v.memory.title} (${v.memory.keepsake})`;
+            const captionEl = document.createElement("div");
+            captionEl.style.color = "#52606d";
+            captionEl.textContent = v.memory.caption;
+            li.appendChild(titleEl);
+            li.appendChild(captionEl);
+          } else {
+            const lockedEl = document.createElement("em");
+            lockedEl.textContent = `Locked memory at ${v.name}`;
+            li.appendChild(lockedEl);
+            li.appendChild(document.createTextNode(" — visit inside to collect."));
+          }
+          list.appendChild(li);
+        }
+      }
+
+      function setStatus(msg) {
+        state.status = msg;
+        document.getElementById("status-line").textContent = msg;
+      }
+
+      function interact() {
+        if (state.mode === "overworld") {
+          for (const v of WORLD.venues) {
+            const dist = Math.hypot(state.player.x - v.doorX, state.player.y - v.doorY);
+            if (dist <= 65) {
+              state.mode = "interior";
+              state.activeVenue = v;
+              const entry = (v.interior && v.interior.entryMat) || { x: INTERIOR_W / 2, y: INTERIOR_H - 55 };
+              state.player.x = entry.x;
+              state.player.y = entry.y;
+              state.player.target = null;
+              document.getElementById("hud-location").textContent = `Inside: ${v.name}`;
+              setStatus(`${v.proprietor}: "${v.greeting}"`);
+              return;
+            }
+          }
+          setStatus("Step closer to a building doorway and press [E].");
+        } else if (state.mode === "interior" && state.activeVenue) {
+          const v = state.activeVenue;
+          const interior = v.interior || {};
+          const entry = interior.entryMat || { x: INTERIOR_W / 2, y: INTERIOR_H - 55 };
+          const spot = interior.keepsakeSpot || { x: 160, y: 230, w: 70, h: 54 };
+          const spotCx = spot.x + spot.w / 2;
+          const spotCy = spot.y + spot.h / 2;
+
+          if (Math.hypot(state.player.x - entry.x, state.player.y - entry.y) <= 58) {
+            state.mode = "overworld";
+            state.player.x = v.spawnOutside.x;
+            state.player.y = v.spawnOutside.y;
+            state.player.target = null;
+            state.activeVenue = null;
+            document.getElementById("hud-location").textContent = "Overworld";
+            setStatus(`Stepped back outside ${v.name}.`);
+            return;
+          }
+          if (Math.hypot(state.player.x - spotCx, state.player.y - spotCy) <= 84) {
+            state.memoriesUnlocked.add(v.memory.id);
+            renderMemoryList();
+            setStatus(`Collected keepsake "${v.memory.keepsake}" — ${v.memory.caption}`);
+            return;
+          }
+          setStatus(`${v.proprietor}: "${v.greeting}" (Walk to the keepsake table or exit mat and press [E]).`);
+        }
+      }
+
+      // Module 3 Workshop Appreciative Feedback Guardrail (mirrors Python check_peer_feedback)
+      function validatePeerFeedbackClient(text) {
+        const trimmed = (text || "").trim();
+        if (trimmed.length < 12) {
+          return { ok: false, msg: "Please share a specific detail (at least 12 characters)." };
+        }
+        if (/\b(stupid|idiot|trash|garbage|pathetic|worthless|ugly|terrible|awful|hate this|loser|dumb|cringe)\b/i.test(trimmed)) {
+          return { ok: false, msg: "Please keep workshop reflections encouraging and constructive." };
+        }
+        if (!/\b(love|loved|like|liked|warm|cozy|peaceful|joy|bright|great|nice|charming|creative|nostalgic|calm|inspiring|enjoy|enjoyed|wonderful|gentle|kind|favorite|color|detail|atmosphere|memory|memories)\b/i.test(trimmed)) {
+          return { ok: false, msg: "Start with one appreciative observation about the creator's memory world." };
+        }
+        return { ok: true, msg: "Appreciative reflection added!" };
+      }
+
+      document.getElementById("peer-submit-btn").addEventListener("click", () => {
+        const input = document.getElementById("peer-input");
+        const statusEl = document.getElementById("peer-status");
+        const check = validatePeerFeedbackClient(input.value);
+        statusEl.textContent = check.msg;
+        statusEl.className = "status-msg " + (check.ok ? "status-ok" : "status-warn");
+        if (!check.ok) return;
+        state.peerReflections.push(input.value.trim());
+        const li = document.createElement("li");
+        li.textContent = input.value.trim();
+        document.getElementById("peer-list").prepend(li);
+        input.value = "";
+      });
+
+      document.getElementById("toggle-mood-btn").addEventListener("click", () => {
+        const idx = (MOODS.indexOf(state.mood) + 1) % MOODS.length;
+        state.mood = MOODS[idx];
+        document.getElementById("world-mood").textContent = state.mood.replace("_", " ");
+      });
+
+      document.getElementById("reset-pos-btn").addEventListener("click", () => {
+        state.mode = "overworld";
+        state.activeVenue = null;
+        state.player.x = WORLD.playerSpawn.x;
+        state.player.y = WORLD.playerSpawn.y;
+        state.player.target = null;
+        document.getElementById("hud-location").textContent = "Overworld";
+        setStatus("Returned to neighborhood starting point.");
+      });
+
+      window.addEventListener("keydown", (e) => {
+        if (document.activeElement && document.activeElement.tagName === "TEXTAREA") return;
+        const k = e.key.toLowerCase();
+        state.keys.add(k);
+        if (k === "e") interact();
+      });
+      window.addEventListener("keyup", (e) => {
+        state.keys.delete(e.key.toLowerCase());
+      });
+
+      canvas.addEventListener("click", (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const sx = (e.clientX - rect.left) * (canvas.width / rect.width);
+        const sy = (e.clientY - rect.top) * (canvas.height / rect.height);
+        if (state.mode === "overworld") {
+          const wx = (sx / canvas.width) * WORLD.bounds.width;
+          const wy = (sy / canvas.height) * WORLD.bounds.height;
+          state.player.target = { x: wx, y: wy };
+        } else {
+          const ox = (canvas.width - INTERIOR_W) / 2;
+          const oy = (canvas.height - INTERIOR_H) / 2;
+          state.player.target = { x: sx - ox, y: sy - oy };
+        }
+      });
+
+      function step(dt) {
+        let dx = 0, dy = 0;
+        if (state.keys.has("w") || state.keys.has("arrowup")) dy -= 1;
+        if (state.keys.has("s") || state.keys.has("arrowdown")) dy += 1;
+        if (state.keys.has("a") || state.keys.has("arrowleft")) dx -= 1;
+        if (state.keys.has("d") || state.keys.has("arrowright")) dx += 1;
+
+        if (dx !== 0 || dy !== 0) {
+          state.player.target = null;
+          const len = Math.hypot(dx, dy);
+          dx /= len; dy /= len;
+        } else if (state.player.target) {
+          const tx = state.player.target.x - state.player.x;
+          const ty = state.player.target.y - state.player.y;
+          const dist = Math.hypot(tx, ty);
+          if (dist < 6) {
+            state.player.target = null;
+          } else {
+            dx = tx / dist; dy = ty / dist;
+          }
+        }
+
+        const speed = 155;
+        const nx = state.player.x + dx * speed * dt;
+        const ny = state.player.y + dy * speed * dt;
+        const check = state.mode === "overworld"
+          ? isOverworldValid
+          : (x, y) => isInteriorValid(x, y, state.activeVenue);
+
+        if (check(nx, state.player.y)) state.player.x = nx;
+        if (check(state.player.x, ny)) state.player.y = ny;
+      }
+
+      function drawMoodOverlay() {
+        if (state.mood === "golden_hour") {
+          ctx.fillStyle = "rgba(245, 158, 11, 0.12)";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+        } else if (state.mood === "lantern_evening") {
+          ctx.fillStyle = "rgba(15, 23, 42, 0.30)";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+        } else if (state.mood === "morning") {
+          ctx.fillStyle = "rgba(186, 230, 253, 0.10)";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+      }
+
+      function render() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        if (state.mode === "overworld") {
+          const sx = canvas.width / WORLD.bounds.width;
+          const sy = canvas.height / WORLD.bounds.height;
+          ctx.save();
+          ctx.scale(sx, sy);
+          ctx.fillStyle = WORLD.palette.ground || "#e8dfd1";
+          ctx.fillRect(0, 0, WORLD.bounds.width, WORLD.bounds.height);
+
+          // Main walkway lane
+          ctx.fillStyle = WORLD.palette.road || "#b8b0a4";
+          ctx.fillRect(0, (WORLD.walkwayY || 380) - 44, WORLD.bounds.width, 88);
+
+          for (const v of WORLD.venues) {
+            ctx.fillStyle = (v.palette && v.palette.wall) || "#f5efe0";
+            ctx.fillRect(v.x, v.y, v.w, v.h);
+            ctx.fillStyle = (v.palette && v.palette.roof) || "#b84a32";
+            ctx.fillRect(v.x - 4, v.y - 12, v.w + 8, 22);
+            ctx.strokeStyle = (v.palette && v.palette.trim) || "#334155";
+            ctx.lineWidth = 3;
+            ctx.strokeRect(v.x, v.y, v.w, v.h);
+
+            // Doorway
+            ctx.fillStyle = "#5c3a21";
+            ctx.fillRect(v.doorX - 14, v.doorY - 26, 28, 26);
+
+            ctx.fillStyle = "#1f2937";
+            ctx.font = "bold 15px Georgia, serif";
+            ctx.textAlign = "center";
+            ctx.fillText(v.name, v.x + v.w / 2, v.y + v.h / 2);
+          }
+
+          // Player
+          ctx.fillStyle = WORLD.palette.accent || "#1b4d89";
+          ctx.beginPath();
+          ctx.arc(state.player.x, state.player.y, PLAYER_RADIUS, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+          ctx.restore();
+        } else if (state.activeVenue) {
+          const v = state.activeVenue;
+          const interior = v.interior || {};
+          ctx.fillStyle = "#1e293b";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+          const ox = (canvas.width - INTERIOR_W) / 2;
+          const oy = (canvas.height - INTERIOR_H) / 2;
+          ctx.save();
+          ctx.translate(ox, oy);
+          ctx.fillStyle = (v.palette && v.palette.wall) || "#f6edd9";
+          ctx.fillRect(0, 0, INTERIOR_W, INTERIOR_H);
+          ctx.strokeStyle = (v.palette && v.palette.trim) || "#334155";
+          ctx.lineWidth = 6;
+          ctx.strokeRect(0, 0, INTERIOR_W, INTERIOR_H);
+
+          // Obstacles
+          ctx.fillStyle = "#cbd5e1";
+          for (const obs of interior.obstacles || []) {
+            ctx.fillRect(obs.x, obs.y, obs.w, obs.h);
+          }
+
+          // Counter
+          if (interior.counter) {
+            const c = interior.counter;
+            ctx.fillStyle = "#7c4a2d";
+            ctx.fillRect(c.x, c.y, c.w, c.h);
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "13px system-ui, sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillText(`Host: ${v.proprietor}`, c.x + c.w / 2, c.y + c.h / 2 + 4);
+          }
+
+          // Keepsake spot
+          if (interior.keepsakeSpot) {
+            const k = interior.keepsakeSpot;
+            ctx.fillStyle = state.memoriesUnlocked.has(v.memory.id) ? "#16a34a" : "#d97706";
+            ctx.fillRect(k.x, k.y, k.w, k.h);
+            ctx.fillStyle = "#ffffff";
+            ctx.font = "bold 11px system-ui, sans-serif";
+            ctx.textAlign = "center";
+            ctx.fillText("Keepsake [E]", k.x + k.w / 2, k.y + k.h / 2 + 4);
+          }
+
+          // Exit mat
+          const mat = interior.entryMat || { x: INTERIOR_W / 2, y: INTERIOR_H - 55 };
+          ctx.fillStyle = "#94a3b8";
+          ctx.fillRect(mat.x - 42, mat.y - 16, 84, 32);
+          ctx.fillStyle = "#0f172a";
+          ctx.font = "11px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("Exit [E]", mat.x, mat.y + 4);
+
+          // Player
+          ctx.fillStyle = WORLD.palette.accent || "#1b4d89";
+          ctx.beginPath();
+          ctx.arc(state.player.x, state.player.y, PLAYER_RADIUS, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+          ctx.restore();
+        }
+        drawMoodOverlay();
+      }
+
+      renderMemoryList();
+      let last = performance.now();
+      function frame(now) {
+        const dt = Math.min(0.05, (now - last) / 1000);
+        last = now;
+        step(dt);
+        render();
+        requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
