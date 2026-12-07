@@ -1,0 +1,80 @@
+{
+  "schemaVersion": "saudade.world.v1",
+  "title": "Saudade: Warm Oven Morning",
+  "neighborhood": "Warm Oven Quarter",
+  "memoryPrompt": "Walking past the neighborhood bakery and bookshop on a quiet Sunday morning",
+  "timeOfDay": "morning",
+  "preferences": {
+    "archetype": "neighborhood",
+    "pace": "relaxed",
+    "audioEnabled": true,
+    "hitlCheckpoints": ["atmosphere_layout", "story_dialogue", "playtest_polish"]
+  },
+  "palette": {
+    "wall": "#c2410c",
+    "roof": "#9a3412",
+    "accent": "#f59e0b",
+    "ground": "#e7e5e4"
+  },
+  "grid": { "width": 16, "height": 12 },
+  "spawn": { "x": 1, "y": 10 },
+  "venues": [
+    {
+      "id": "corner-bakery",
+      "name": "Corner Bakery",
+      "x": 2,
+      "y": 2,
+      "w": 4,
+      "h": 3,
+      "doorExit": { "x": 4, "y": 5 },
+      "memory": "Fresh cardamom rolls cooling by the front window every Sunday.",
+      "interior": {
+        "width": 8,
+        "height": 6,
+        "entrance": { "x": 3, "y": 5 },
+        "host": { "x": 3, "y": 1, "name": "Baker Sofia" },
+        "keepsake": { "x": 6, "y": 1, "label": "Warm Cinnamon Roll" },
+        "obstacles": [{ "x": 1, "y": 2 }, { "x": 5, "y": 3 }],
+        "hostGreeting": "Good morning. The first tray just came out of the oven."
+      }
+    },
+    {
+      "id": "sunlit-bookshop",
+      "name": "Sunlit Bookshop",
+      "x": 8,
+      "y": 2,
+      "w": 4,
+      "h": 3,
+      "doorExit": { "x": 9, "y": 5 },
+      "memory": "Quiet wooden shelves with handwritten staff notes tucked inside paperbacks.",
+      "interior": {
+        "width": 8,
+        "height": 6,
+        "entrance": { "x": 4, "y": 5 },
+        "host": { "x": 4, "y": 1, "name": "Keeper Leo" },
+        "keepsake": { "x": 1, "y": 1, "label": "Annotated Paperback" },
+        "obstacles": [{ "x": 2, "y": 3 }, { "x": 6, "y": 2 }],
+        "hostGreeting": "Welcome in. Feel free to browse the morning display."
+      }
+    },
+    {
+      "id": "plaza-kiosk",
+      "name": "Marigold Tea Kiosk",
+      "x": 11,
+      "y": 6,
+      "w": 4,
+      "h": 3,
+      "doorExit": { "x": 12, "y": 9 },
+      "memory": "Sipping ginger tea under the shade trees while the street woke up.",
+      "interior": {
+        "width": 8,
+        "height": 6,
+        "entrance": { "x": 3, "y": 5 },
+        "host": { "x": 3, "y": 1, "name": "Host Maya" },
+        "keepsake": { "x": 6, "y": 1, "label": "Pressed Marigold" },
+        "obstacles": [{ "x": 1, "y": 3 }, { "x": 5, "y": 2 }],
+        "hostGreeting": "A warm cup is waiting whenever you want to rest."
+      }
+    }
+  ]
+}

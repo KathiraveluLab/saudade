@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kathiravelulab.github.io/saudade/schemas/saudade.world.v1.schema.json",
+  "title": "Saudade World Specification v1",
+  "description": "Declarative JSON contract for verified, multi-archetype precision game instances in the Saudade game factory.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "title",
+    "neighborhood",
+    "memoryPrompt",
+    "timeOfDay",
+    "palette",
+    "grid",
+    "spawn",
+    "venues"
+  ],
+  "properties": {
+    "schemaVersion": { "const": "saudade.world.v1" },
+    "title": { "type": "string", "minLength": 4, "maxLength": 120 },
+    "neighborhood": { "type": "string", "minLength": 4, "maxLength": 80 },
+    "memoryPrompt": { "type": "string", "minLength": 4, "maxLength": 400 },
+    "timeOfDay": { "type": "string", "enum": ["morning", "afternoon", "golden_hour", "evening"] },
+    "preferences": {
+      "type": "object",
+      "properties": {
+        "archetype": { "type": "string", "enum": ["neighborhood", "waterfront", "garden", "imaginative"] },
+        "pace": { "type": "string", "enum": ["relaxed", "standard"] },
+        "audioEnabled": { "type": "boolean" },
+        "hitlCheckpoints": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["atmosphere_layout", "story_dialogue", "playtest_polish"] }
+        }
+      },
+      "additionalProperties": false
+    },
+    "palette": {
+      "type": "object",
+      "required": ["wall", "roof", "accent", "ground"],
+      "properties": {
+        "wall": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "roof": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "accent": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "ground": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
+      },
+      "additionalProperties": false
+    },
+    "grid": {
+      "type": "object",
+      "required": ["width", "height"],
+      "properties": {
+        "width": { "type": "integer", "minimum": 10, "maximum": 32 },
+        "height": { "type": "integer", "minimum": 8, "maximum": 24 }
+      },
+      "additionalProperties": false
+    },
+    "spawn": {
+      "type": "object",
+      "required": ["x", "y"],
+      "properties": {
+        "x": { "type": "integer", "minimum": 0 },
+        "y": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "venues": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 8,
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "x", "y", "w", "h", "doorExit", "memory", "interior"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+          "name": { "type": "string", "minLength": 4, "maxLength": 60 },
+          "x": { "type": "integer", "minimum": 0 },
+          "y": { "type": "integer", "minimum": 0 },
+          "w": { "type": "integer", "minimum": 2 },
+          "h": { "type": "integer", "minimum": 2 },
+          "doorExit": {
+            "type": "object",
+            "required": ["x", "y"],
+            "properties": {
+              "x": { "type": "integer", "minimum": 0 },
+              "y": { "type": "integer", "minimum": 0 }
+            }
+          },
+          "memory": { "type": "string", "minLength": 4, "maxLength": 240 },
+          "interior": {
+            "type": "object",
+            "required": ["width", "height", "entrance", "host", "keepsake", "hostGreeting"],
+            "properties": {
+              "width": { "type": "integer", "minimum": 5, "maximum": 14 },
+              "height": { "type": "integer", "minimum": 5, "maximum": 12 },
+              "entrance": {
+                "type": "object",
+                "required": ["x", "y"],
+                "properties": { "x": { "type": "integer", "minimum": 0 }, "y": { "type": "integer", "minimum": 0 } }
+              },
+              "host": {
+                "type": "object",
+                "required": ["x", "y", "name"],
+                "properties": {
+                  "x": { "type": "integer", "minimum": 0 },
+                  "y": { "type": "integer", "minimum": 0 },
+                  "name": { "type": "string", "minLength": 2 }
+                }
+              },
+              "keepsake": {
+                "type": "object",
+                "required": ["x", "y", "label"],
+                "properties": {
+                  "x": { "type": "integer", "minimum": 0 },
+                  "y": { "type": "integer", "minimum": 0 },
+                  "label": { "type": "string", "minLength": 4 }
+                }
+              },
+              "obstacles": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["x", "y"],
+                  "properties": { "x": { "type": "integer", "minimum": 0 }, "y": { "type": "integer", "minimum": 0 } }
+                }
+              },
+              "hostGreeting": { "type": "string", "minLength": 4, "maxLength": 240 }
+            }
+          }
+        }
+      }
+    }
+  }
+}

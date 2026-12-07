@@ -1,0 +1,61 @@
+{
+  "schemaVersion": "saudade.world.v1",
+  "title": "Saudade: Glowing Coral Sanctuary",
+  "neighborhood": "Lantern Reef Quarter",
+  "memoryPrompt": "An imaginative underwater sanctuary with glowing coral archways and calm music",
+  "timeOfDay": "evening",
+  "preferences": {
+    "archetype": "imaginative",
+    "pace": "relaxed",
+    "audioEnabled": false,
+    "hitlCheckpoints": ["atmosphere_layout", "story_dialogue", "playtest_polish"]
+  },
+  "palette": {
+    "wall": "#0f766e",
+    "roof": "#115e59",
+    "accent": "#2dd4bf",
+    "ground": "#cbd5e1"
+  },
+  "grid": { "width": 16, "height": 12 },
+  "spawn": { "x": 8, "y": 10 },
+  "venues": [
+    {
+      "id": "pearl-observatory",
+      "name": "Pearl Observatory",
+      "x": 1,
+      "y": 2,
+      "w": 5,
+      "h": 4,
+      "doorExit": { "x": 3, "y": 6 },
+      "memory": "Quiet glass domes where drifting lanterns glowed softly overhead.",
+      "interior": {
+        "width": 9,
+        "height": 7,
+        "entrance": { "x": 4, "y": 6 },
+        "host": { "x": 4, "y": 1, "name": "Keeper Selene" },
+        "keepsake": { "x": 7, "y": 2, "label": "Luminous Shell Compass" },
+        "obstacles": [{ "x": 2, "y": 3 }, { "x": 6, "y": 3 }],
+        "hostGreeting": "Welcome to the observatory. Take all the time you need."
+      }
+    },
+    {
+      "id": "kelp-music-hall",
+      "name": "Kelp Acoustic Hall",
+      "x": 9,
+      "y": 4,
+      "w": 5,
+      "h": 4,
+      "doorExit": { "x": 11, "y": 3 },
+      "memory": "Soft harp notes echoing gently through tall swaying sea gardens.",
+      "interior": {
+        "width": 9,
+        "height": 7,
+        "entrance": { "x": 4, "y": 6 },
+        "host": { "x": 4, "y": 1, "name": "Musician Ari" },
+        "keepsake": { "x": 1, "y": 2, "label": "Chime Sheet Music" },
+        "obstacles": [{ "x": 2, "y": 4 }, { "x": 6, "y": 4 }],
+        "hostGreeting": "Listen closely. Every lantern hums a calm evening melody."
+      }
+    }
+  ]
+}

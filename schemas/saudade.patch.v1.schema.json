@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kathiravelulab.github.io/saudade/schemas/saudade.patch.v1.schema.json",
+  "title": "Saudade Transactional HITL Patch & Provenance Ledger v1",
+  "description": "Typed, verifiable patch operations and append-only provenance entries for intermittent human-in-the-loop editing and instance branching.",
+  "type": "object",
+  "required": ["patchVersion", "actor", "checkpoint", "op", "payload"],
+  "properties": {
+    "patchVersion": { "const": "saudade.patch.v1" },
+    "actor": { "type": "string", "enum": ["human", "si_repair", "factory_seed"] },
+    "checkpoint": { "type": "string", "enum": ["atmosphere_layout", "story_dialogue", "playtest_polish"] },
+    "op": {
+      "type": "string",
+      "enum": ["SET_ATMOSPHERE", "RELOCATE_VENUE", "EDIT_NARRATIVE", "SET_PREFERENCES"]
+    },
+    "payload": { "type": "object" },
+    "parentHash": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+  },
+  "additionalProperties": false
+}

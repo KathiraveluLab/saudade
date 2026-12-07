@@ -1,0 +1,80 @@
+{
+  "schemaVersion": "saudade.world.v1",
+  "title": "Saudade: Courtyard Jasmine Garden",
+  "neighborhood": "Sunlit Courtyard",
+  "memoryPrompt": "Watering jasmine and marigolds inside my grandmother's sunlit garden courtyard",
+  "timeOfDay": "afternoon",
+  "preferences": {
+    "archetype": "garden",
+    "pace": "standard",
+    "audioEnabled": true,
+    "hitlCheckpoints": ["atmosphere_layout", "story_dialogue", "playtest_polish"]
+  },
+  "palette": {
+    "wall": "#15803d",
+    "roof": "#166534",
+    "accent": "#84cc16",
+    "ground": "#ecfccb"
+  },
+  "grid": { "width": 14, "height": 14 },
+  "spawn": { "x": 7, "y": 7 },
+  "venues": [
+    {
+      "id": "glasshouse-tea",
+      "name": "Jasmine Glasshouse",
+      "x": 5,
+      "y": 1,
+      "w": 4,
+      "h": 3,
+      "doorExit": { "x": 7, "y": 4 },
+      "memory": "Sunlight streaming through glass panes onto rows of terracotta herb pots.",
+      "interior": {
+        "width": 8,
+        "height": 6,
+        "entrance": { "x": 3, "y": 5 },
+        "host": { "x": 3, "y": 1, "name": "Botanist Hana" },
+        "keepsake": { "x": 6, "y": 2, "label": "Jasmine Seed Packet" },
+        "obstacles": [{ "x": 1, "y": 3 }, { "x": 5, "y": 3 }],
+        "hostGreeting": "Welcome to the glasshouse. The afternoon blooms smell wonderful."
+      }
+    },
+    {
+      "id": "botanical-pavilion",
+      "name": "Cedar Shade Pavilion",
+      "x": 1,
+      "y": 6,
+      "w": 3,
+      "h": 4,
+      "doorExit": { "x": 4, "y": 7 },
+      "memory": "Reading stories on the woven mat while sparrows perched in the neem branches.",
+      "interior": {
+        "width": 7,
+        "height": 6,
+        "entrance": { "x": 3, "y": 5 },
+        "host": { "x": 3, "y": 1, "name": "Host Priya" },
+        "keepsake": { "x": 1, "y": 2, "label": "Pressed Neem Leaf" },
+        "obstacles": [{ "x": 5, "y": 3 }],
+        "hostGreeting": "Take a quiet seat under the cedar beams and catch the breeze."
+      }
+    },
+    {
+      "id": "sketch-gazebo",
+      "name": "Watercolor Gazebo",
+      "x": 10,
+      "y": 6,
+      "w": 3,
+      "h": 4,
+      "doorExit": { "x": 9, "y": 7 },
+      "memory": "Painting yellow marigolds in a pocket sketchbook before tea time.",
+      "interior": {
+        "width": 7,
+        "height": 6,
+        "entrance": { "x": 3, "y": 5 },
+        "host": { "x": 3, "y": 1, "name": "Painter Eli" },
+        "keepsake": { "x": 5, "y": 1, "label": "Pocket Garden Sketch" },
+        "obstacles": [{ "x": 1, "y": 2 }],
+        "hostGreeting": "Grab a fresh brush. The courtyard colors are brightest right now."
+      }
+    }
+  ]
+}

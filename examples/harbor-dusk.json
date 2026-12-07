@@ -1,0 +1,99 @@
+{
+  "schemaVersion": "saudade.world.v1",
+  "title": "Saudade: Harbor Promenade at Dusk",
+  "neighborhood": "Old Stone Pier",
+  "memoryPrompt": "Watching ferries cross the sunlit bay from the stone pier at golden hour",
+  "timeOfDay": "golden_hour",
+  "preferences": {
+    "archetype": "waterfront",
+    "pace": "relaxed",
+    "audioEnabled": true,
+    "hitlCheckpoints": ["atmosphere_layout", "story_dialogue", "playtest_polish"]
+  },
+  "palette": {
+    "wall": "#0369a1",
+    "roof": "#075985",
+    "accent": "#38bdf8",
+    "ground": "#e2e8f0"
+  },
+  "grid": { "width": 20, "height": 12 },
+  "spawn": { "x": 0, "y": 8 },
+  "venues": [
+    {
+      "id": "ferry-house",
+      "name": "Ferry Ticket House",
+      "x": 1,
+      "y": 2,
+      "w": 3,
+      "h": 3,
+      "doorExit": { "x": 2, "y": 5 },
+      "memory": "Hearing the gentle harbor bell five minutes before the evening ferry docked.",
+      "interior": {
+        "width": 7,
+        "height": 6,
+        "entrance": { "x": 3, "y": 5 },
+        "host": { "x": 3, "y": 1, "name": "Captain Nina" },
+        "keepsake": { "x": 5, "y": 1, "label": "Wooden Ferry Token" },
+        "obstacles": [{ "x": 1, "y": 3 }],
+        "hostGreeting": "Clear waters tonight. Grab a keepsake token before the bell."
+      }
+    },
+    {
+      "id": "lantern-cafe",
+      "name": "Lantern Pier Cafe",
+      "x": 6,
+      "y": 2,
+      "w": 4,
+      "h": 3,
+      "doorExit": { "x": 7, "y": 5 },
+      "memory": "Warm mugs of cocoa on the deck while orange light reflected off the tide.",
+      "interior": {
+        "width": 8,
+        "height": 6,
+        "entrance": { "x": 4, "y": 5 },
+        "host": { "x": 4, "y": 1, "name": "Host Tomas" },
+        "keepsake": { "x": 1, "y": 1, "label": "Tide Chart Postcard" },
+        "obstacles": [{ "x": 6, "y": 3 }],
+        "hostGreeting": "Pull up a chair near the window and enjoy the golden hour."
+      }
+    },
+    {
+      "id": "sea-glass-atelier",
+      "name": "Sea Glass Atelier",
+      "x": 12,
+      "y": 2,
+      "w": 3,
+      "h": 3,
+      "doorExit": { "x": 13, "y": 5 },
+      "memory": "Collecting smooth green glass along the quiet shoreline after low tide.",
+      "interior": {
+        "width": 7,
+        "height": 6,
+        "entrance": { "x": 3, "y": 5 },
+        "host": { "x": 3, "y": 1, "name": "Artist Clara" },
+        "keepsake": { "x": 5, "y": 2, "label": "Polished Sea Glass" },
+        "obstacles": [{ "x": 1, "y": 2 }],
+        "hostGreeting": "Every piece in here was shaped patiently by the bay."
+      }
+    },
+    {
+      "id": "harbor-lighthouse",
+      "name": "Stone Point Lighthouse",
+      "x": 16,
+      "y": 3,
+      "w": 3,
+      "h": 4,
+      "doorExit": { "x": 15, "y": 5 },
+      "memory": "Climbing the quiet overlook stairs to watch the sunset fade across the water.",
+      "interior": {
+        "width": 6,
+        "height": 6,
+        "entrance": { "x": 2, "y": 5 },
+        "host": { "x": 2, "y": 1, "name": "Keeper Jonas" },
+        "keepsake": { "x": 4, "y": 1, "label": "Brass Lantern Charm" },
+        "obstacles": [{ "x": 0, "y": 3 }, { "x": 5, "y": 3 }],
+        "hostGreeting": "The evening beam just lit up. Enjoy the view across the bay."
+      }
+    }
+  ]
+}
