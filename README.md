@@ -20,6 +20,13 @@ Checks (`src/world.js`):
 - every door reachable on foot from the start (BFS)
 - every "near" fact holds as walking distance between doors
 
+Guardrail (`src/guardrails.js`, rules in `rules/guardrails.json`):
+
+- a "gray" term (bar, casino, ...) flags the place and reports it to the moderator. Nothing is removed.
+- a "banned" term stops export.
+- rules depend on the world's `region`. A bar is gray by default, but banned in a region whose file says alcohol sale is banned there. Each workshop edits its own file.
+- matching is whole words, so "Barber shop" is not flagged.
+
 ## Run
 
 Node 20 or newer, no dependencies.
@@ -33,4 +40,5 @@ Then open http://localhost:3000. Pick a place and click the map to put it there,
 
 - No LLM. Free text from the workshop should turn into these same `move` and `near` edits, so the verifier stays the judge.
 - Repair moves one place at a time, so it can miss fixes that need two places to move together. It reports those as questions instead.
-- No content safety check and no playable export yet. The preview only shows the layout.
+- No playable export yet. The preview only shows the layout and does not show guardrail flags yet.
+- The guardrail only reads place names, not the memory text.

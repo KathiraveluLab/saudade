@@ -7,6 +7,6 @@
   "license": "Apache-2.0",
   "scripts": {
     "start": "node serve.js",
-    "test": "node --test tests/loop.test.js"
+    "test": "node --test tests/loop.test.js tests/guardrails.test.js"
   }
 }

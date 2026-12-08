@@ -1,0 +1,13 @@
+{
+  "about": "Edit per workshop. gray = flag the place and report it to the moderator, nothing is removed. banned = never export a game with it. A region's lists add to the default ones.",
+  "default": {
+    "gray": ["bar", "pub", "casino", "betting shop", "liquor store"],
+    "banned": []
+  },
+  "regions": {
+    "dry-community": {
+      "about": "Example: a place where alcohol sale is banned locally.",
+      "banned": ["bar", "pub", "liquor store"]
+    }
+  }
+}
