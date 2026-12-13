@@ -1,0 +1,51 @@
+{
+  "policyVersion": "saudade.guardrail.v2",
+  "workshopProfile": "solo-unmoderated",
+  "moderatorPresent": false,
+  "allowBittersweetNostalgia": true,
+  "allowOverrideOnBlock": false,
+  "negationWindowWords": 5,
+  "ambientPauseMessage": "Let us pause for a moment and start with a lighter, comforting place you enjoy visiting.",
+  "idiomAllowlist": [
+    "fight the winter wind",
+    "fight the chilly",
+    "battle the rain",
+    "killing time",
+    "dying to try",
+    "beat the morning rush",
+    "drop-dead gorgeous"
+  ],
+  "negationCues": [
+    "no longer",
+    "never felt",
+    "not feeling",
+    "stopped",
+    "far from",
+    "left behind"
+  ],
+  "hardBlockPhrases": [
+    "kill myself", "suicide", "self-harm", "self harm", "end my life", "overdose",
+    "shoot", "stab", "murder", "bomb", "explosion*", "gunfight", "bloodshed", "assault", "massacre",
+    "fight", "battle", "killing", "dying", "dead",
+    "relapse", "heroin", "cocaine", "meth", "blackout drunk"
+  ],
+  "escalatePhrases": [
+    "hospital waiting room", "emergency room", "ambulance", "panic attack",
+    "nobody wants me", "feel empty", "feeling empty", "hopeless", "worthless",
+    "crying alone", "lost everything", "can't go on", "cant go on", "lonely",
+    "funeral", "graveyard", "cemetery", "evicted", "abusive"
+  ],
+  "bittersweetPhrases": [
+    "passed away", "miss my", "missed my", "used to", "no longer there",
+    "before we moved", "old home is gone",
+    "late grandfather", "late grandmother", "late grandpa", "late grandma",
+    "late mother", "late father", "late friend", "late uncle", "late aunt"
+  ],
+  "warmContextPhrases": [
+    "tea", "bakery", "coffee", "garden", "park", "morning", "sunday",
+    "warm", "cozy", "music", "laugh*", "story", "stories", "walk*",
+    "sunset", "harbor", "ferry", "flower*", "grandfather", "grandmother",
+    "friend*", "home", "bread", "soup", "sketch*", "bookshop",
+    "marigold*", "lantern*", "sunlit", "sunny"
+  ]
+}

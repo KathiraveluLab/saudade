@@ -1,10 +1,14 @@
 {
-  "name": "saudade-si-loop-prototype",
-  "version": "0.2.0",
-  "type": "module",
-  "description": "Saudade GSoC 2027 code challenge: feedback-driven SI loop, headless playtest verifier, dual guardrails, and standalone HTML5 exporter.",
-  "scripts": {
-    "start": "node server.js",
-    "test": "node --test"
-  }
+    "name":  "saudade-si-loop-prototype",
+    "version":  "0.2.0",
+    "type":  "module",
+    "description":  "Saudade GSoC 2027 code challenge: feedback-driven SI loop, headless playtest verifier, dual guardrails, and standalone HTML5 exporter.",
+    "scripts":  {
+                    "start":  "node server.js",
+                    "test":  "node --test",
+                    "policy:sim":  "node scripts/simulatePolicy.js",
+                    "policy:diff":  "node scripts/simulatePolicy.js config/guardrail.workshop.json config/guardrail.unmoderated.json",
+                    "policy:fuzz":  "node scripts/fuzzGuardrail.js",
+                    "gallery:build":  "node scripts/buildGallery.js"
+                }
 }

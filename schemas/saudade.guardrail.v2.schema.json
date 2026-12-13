@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kathiravelulab.github.io/saudade/schemas/saudade.guardrail.v2.schema.json",
+  "title": "Saudade Workshop Guardrail Policy v2 (Plain-English Aho-Corasick Spec)",
+  "description": "Externalized plain-English phrase policy compiled into a zero-backtracking Aho-Corasick bitmask DFA for facilitated and unmoderated Saudade workshops.",
+  "type": "object",
+  "required": [
+    "policyVersion",
+    "workshopProfile",
+    "moderatorPresent",
+    "allowBittersweetNostalgia",
+    "allowOverrideOnBlock",
+    "hardBlockPhrases",
+    "escalatePhrases",
+    "bittersweetPhrases",
+    "warmContextPhrases"
+  ],
+  "properties": {
+    "policyVersion": { "const": "saudade.guardrail.v2" },
+    "workshopProfile": { "type": "string", "minLength": 3, "maxLength": 64 },
+    "moderatorPresent": { "type": "boolean" },
+    "allowBittersweetNostalgia": { "type": "boolean" },
+    "allowOverrideOnBlock": { "type": "boolean" },
+    "negationWindowWords": { "type": "integer", "minimum": 1, "maximum": 12 },
+    "ambientPauseMessage": { "type": "string", "minLength": 10, "maxLength": 280 },
+    "idiomAllowlist": { "type": "array", "items": { "type": "string", "minLength": 4 } },
+    "negationCues": { "type": "array", "items": { "type": "string", "minLength": 2 } },
+    "hardBlockPhrases": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 2 } },
+    "escalatePhrases": { "type": "array", "items": { "type": "string", "minLength": 2 } },
+    "bittersweetPhrases": { "type": "array", "items": { "type": "string", "minLength": 2 } },
+    "warmContextPhrases": { "type": "array", "items": { "type": "string", "minLength": 2 } }
+  },
+  "additionalProperties": false
+}
