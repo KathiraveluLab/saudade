@@ -1,0 +1,380 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>__TITLE__</title>
+<style>
+ body{margin:0;background:radial-gradient(circle at 50% 0,#3a2c1f,#1a140e 70%);color:#f6eedf;font:16px/1.45 Georgia,'Times New Roman',serif;min-height:100vh}
+ header{text-align:center;padding:12px 8px 2px} h1{margin:0;font-size:1.5em;letter-spacing:.02em} #goal{color:#f3d49b;font-style:italic}
+ .wrap{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;align-items:flex-start;padding:8px}
+ canvas{display:block;max-width:100%;height:auto;border-radius:14px;box-shadow:0 10px 40px #0009;touch-action:none;cursor:pointer}
+ #card{width:290px;max-width:94vw;background:#fbf3e4;color:#3b2a1a;border-radius:14px;padding:14px 16px;box-shadow:0 8px 30px #0008;border-top:6px solid #e0a458}
+ #card h2{margin:4px 0 6px;font-size:1.25em} #cBadge{display:inline-block;font:600 .75em system-ui,sans-serif;padding:2px 8px;border-radius:99px;background:#0072b2;color:#fff}
+ #cBadge.sys{background:#fff;color:#a8430a;border:2px dashed #d55e00} #cQuote{margin:8px 0;font-style:italic;font-size:1.05em}
+ #cPrompt{margin:6px 0;color:#7a4a1c} #cCount{font:.8em system-ui,sans-serif;color:#8a7356;margin-top:10px}
+ #msg{min-height:1.4em;text-align:center;font-weight:600;color:#ffe9b8} #legend{text-align:center;font:.85em system-ui,sans-serif;color:#cdbfa8;padding:4px 8px 14px}
+ .bar{text-align:center} button{font:.88em system-ui,sans-serif;color:#f6eedf;background:#3a3126;border:2px solid #6b5d4a;border-radius:9px;padding:6px 12px;margin:3px;cursor:pointer}
+ button[aria-pressed=true]{background:#f0e442;color:#1d1812} button:focus-visible,canvas:focus-visible{outline:3px solid #56b4e9}
+ #pad{display:none;margin:4px auto;width:180px;grid-template-columns:repeat(3,1fr);gap:4px} @media (pointer:coarse){#pad{display:grid}}
+ body.hc{background:#000} body.hc #card{background:#fff;color:#000;border-top-color:#000}
+</style>
+<header><h1 id="title"></h1><div id="goal"></div></header>
+<div class="wrap">
+ <canvas id="c" role="img" tabindex="0"></canvas>
+ <aside id="card" aria-live="polite" aria-label="Memory card"><span id="cBadge">Memory card</span><h2 id="cName"></h2>
+  <p id="cQuote"></p><p id="cPrompt"></p><div id="cCount"></div></aside>
+</div>
+<div id="msg" role="status" aria-live="polite"></div>
+<div id="pad"><span></span><button data-m="0,-1" aria-label="Move up">&uarr;</button><span></span><button data-m="-1,0" aria-label="Move left">&larr;</button>
+ <button data-m="0,1" aria-label="Move down">&darr;</button><button data-m="1,0" aria-label="Move right">&rarr;</button></div>
+<div class="bar"><button id="bView" aria-pressed="false">2D map (V)</button><button id="bProv" aria-pressed="false">Where things came from (P)</button>
+ <button id="bHc" aria-pressed="false">High contrast (H)</button><button id="bAgain">Restart (R)</button></div>
+<div id="legend">WASD / arrow keys move on the grid (W = up-right in 2.5D). Walk up to anything, or press E / Space or click it, to open its memory card.</div>
+<script>
+// The world is the verified JSON spec the Python exporter pastes in. Movement uses the same walkable rule as the Python
+// verifier: a cell is walkable if it is floor (an area or a door) and no solid object is on it. Drawing is only a view.
+const S = __SPEC__, cv = document.getElementById('c'), g = cv.getContext('2d'), $ = id => document.getElementById(id);
+const key = (x, y) => x + ',' + y, byId = Object.fromEntries(S.objects.map(o => [o.id, o]));
+const kp = byId[S.goal.keepsake], host = byId[S.goal.host], mine = S.objects.filter(o => o.provenance.origin === 'from_memory');
+const floor = new Map(), solid = new Map();   // "x,y" -> area (floor) / object (solid)
+S.areas.forEach(a => {
+  for (let i = 0; i < a.rect[2]; i++) for (let j = 0; j < a.rect[3]; j++) floor.set(key(a.rect[0] + i, a.rect[1] + j), a);
+});
+S.doors.forEach(d => floor.set(key(...d.pos), S.areas.find(a => a.id === d.connects[1])));
+S.objects.forEach(o => {
+  if (o.solid) for (let i = 0; i < o.size[0]; i++) for (let j = 0; j < o.size[1]; j++) solid.set(key(o.pos[0] + i, o.pos[1] + j), o);
+});
+const st = {}, view = {iso: true, prov: false, hc: false}, seen = new Set();
+function restart() {
+  Object.assign(st, {x: S.spawn[0], y: S.spawn[1], has: false, won: false, msg: 'Walk around and remember.'});
+  seen.clear(); showCard(null); update();
+}
+
+function move(dx, dy) {
+  if (st.won) return;
+  const nx = st.x + dx, ny = st.y + dy, k = key(nx, ny);
+  if (!floor.has(k)) return;                                   // wall
+  const o = solid.get(k);
+  if (o) {                                                     // solid: only the host reacts
+    if (o === host) { st.won = st.has; st.msg = host.name + ': ' + (st.has ? S.win_line : S.hint_line); }
+    else st.msg = o.name + ' is in the way.';
+    showCard(o); return update();
+  }
+  st.x = nx; st.y = ny; st.msg = '';
+  if (!st.has && kp.pos[0] === nx && kp.pos[1] === ny) {
+    st.has = true; st.msg = 'You picked up the ' + kp.name.toLowerCase() + '. Take it to ' + host.name + '.';
+  }
+  const n = nearest(1); if (n) showCard(n);
+  update();
+}
+// distance from a cell (default: the player) to an object's footprint, diagonals count as 1
+function dist(o, x = st.x, y = st.y) {
+  const dx = Math.max(o.pos[0] - x, 0, x - (o.pos[0] + o.size[0] - 1)), dy = Math.max(o.pos[1] - y, 0, y - (o.pos[1] + o.size[1] - 1));
+  return Math.max(dx, dy);
+}
+const visible = () => S.objects.filter(o => !(o === kp && st.has));
+function nearest(r, x, y) {
+  let best = null;
+  for (const o of visible()) { const d = dist(o, x, y); if (d <= r && (!best || d < dist(best, x, y))) best = o; }
+  return best;
+}
+
+// Memory card: the person's own words about a thing, where it came from, and one gentle question
+const quoted = t => '\u201c' + t + '\u201d';
+function showCard(o) {
+  const b = $('cBadge');
+  if (!o) {
+    b.className = ''; b.textContent = 'Memory card'; $('cName').textContent = S.title;
+    $('cQuote').textContent = quoted(S.memory); $('cPrompt').textContent = 'Walk up to anything in the room to remember it.';
+    $('cCount').textContent = ''; return;
+  }
+  const memo = o.provenance.origin === 'from_memory';
+  if (memo) seen.add(o.id);
+  b.className = memo ? '' : 'sys';
+  b.textContent = !memo ? '+  Added by the system' : o.provenance.input === 'image' ? 'M  From your photo' : 'M  From your memory';
+  $('cName').textContent = o.name;
+  if (o === host) {
+    $('cQuote').textContent = quoted(st.won ? S.win_line : S.hint_line);
+    $('cPrompt').textContent = st.has && !st.won ? 'Walk into ' + host.name + ' to give it back.' : '';
+  } else {
+    $('cQuote').textContent = o.card && o.card.quote ? quoted(o.card.quote) : '';
+    $('cPrompt').textContent = (o === kp && !st.has ? 'This is the keepsake: step onto it to pick it up. ' : '') + (o.card ? o.card.prompt : '');
+  }
+  $('cCount').textContent = 'Memories revisited: ' + seen.size + ' of ' + mine.length;
+}
+
+// Projection: P maps grid (x, y) and a height z to the screen, for both views
+const M = 26;
+let TW = 44, TH = 22, WALL = 58, FT = 30, Z = 1, ox = 0, oy = 0, CW = 0, CH = 0;   // fitted to the window in layout()
+const P = (x, y, z = 0) => view.iso ? [ox + (x - y) * TW / 2, oy + (x + y) * TH / 2 - z * Z] : [ox + x * FT, oy + y * FT];
+function layout() {   // fit the floor (not the whole grid) to the window, beside the memory card on wide screens
+  const dpr = Math.min(window.devicePixelRatio || 1, 3), mn = Math.min, mx = Math.max;
+  const room = mn(innerWidth - (innerWidth > 900 ? 390 : 24), 1150) - 2 * M;
+  const cs = [...floor.keys()].map(k => k.split(',').map(Number));
+  const xs = cs.flatMap(([x]) => [x, x + 1]), ys = cs.flatMap(([, y]) => [y, y + 1]), u = cs.flatMap(([x, y]) => [x - y - 1, x - y + 1]);
+  const v = cs.flatMap(([x, y]) => [x + y, x + y + 2]);
+  if (view.iso) {
+    TW = mx(30, mn(64, 2 * room / (mx(...u) - mn(...u)))); TH = TW / 2; Z = TW / 44; WALL = 58 * Z;
+    ox = M - mn(...u) * TW / 2; oy = M + WALL + 30 * Z - mn(...v) * TH / 2;
+    CW = (mx(...u) - mn(...u)) * TW / 2 + 2 * M; CH = (mx(...v) - mn(...v)) * TH / 2 + WALL + 30 * Z + 2 * M;
+  } else {
+    FT = mx(20, mn(44, room / (mx(...xs) - mn(...xs)))); ox = M - mn(...xs) * FT; oy = M + 18 - mn(...ys) * FT;
+    CW = (mx(...xs) - mn(...xs)) * FT + 2 * M; CH = (mx(...ys) - mn(...ys)) * FT + 2 * M + 18;
+  }
+  cv.width = CW * dpr; cv.height = CH * dpr; cv.style.width = CW + 'px'; g.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+// Drawing primitives. All take grid coordinates, so every drawing works in both views
+function shade(hex, f) {   // f < 1 darkens, f > 1 lightens; returns hex so it can be shaded again
+  const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255];
+  return '#' + c.map(v => f > 1 ? v + (255 - v) * (f - 1) : v * f)
+    .map(v => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('');
+}
+const EDGE = () => view.hc ? '#000' : 'rgba(45,28,12,.35)';
+function poly(pts, fill, stroke) {
+  g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath();
+  if (fill) { g.fillStyle = fill; g.fill(); }
+  if (stroke) { g.strokeStyle = stroke; g.lineWidth = view.hc ? 1.5 : 1; g.stroke(); }
+}
+function box(x, y, w, d, z, h, c) {   // a block: top + two visible sides in 2.5D, a shaded rectangle in 2D
+  if (!view.iso) return poly([P(x, y), P(x + w, y), P(x + w, y + d), P(x, y + d)], shade(c, 1 + Math.min(z + h, 60) / 300), EDGE());
+  const t = [P(x, y, z + h), P(x + w, y, z + h), P(x + w, y + d, z + h), P(x, y + d, z + h)];
+  poly([P(x, y + d, z), P(x + w, y + d, z), t[2], t[3]], shade(c, .8), EDGE());
+  poly([P(x + w, y, z), P(x + w, y + d, z), t[2], t[1]], shade(c, .64), EDGE());
+  poly(t, shade(c, 1.1), EDGE());
+}
+function ell(x, y, z, r, c, flat) {   // a ball, or a flat disc on the ground when flat is set
+  const [sx, sy] = P(x, y, z), k = view.iso ? TW : FT;
+  g.beginPath(); g.ellipse(sx, sy, r * k, flat && view.iso ? r * k / 2 : r * k, 0, 0, 7); g.fillStyle = c; g.fill();
+  if (view.hc) { g.strokeStyle = '#000'; g.stroke(); }
+}
+function cyl(x, y, r, z, h, c) {
+  if (!view.iso) return ell(x, y, 0, r, c);
+  const [sx, sy] = P(x, y, z), rx = r * TW;
+  g.fillStyle = shade(c, .78); g.fillRect(sx - rx, sy - h * Z, rx * 2, h * Z);
+  ell(x, y, z, r, shade(c, .78), 1); ell(x, y, z + h, r, shade(c, 1.12), 1);
+}
+function line3(a, b, c, w) {
+  const p = P(...a), q = P(...b);
+  g.strokeStyle = c; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(p[0], p[1]); g.lineTo(q[0], q[1]); g.stroke();
+}
+const hash = (x, y) => ((x * 73856093) ^ (y * 19349663)) >>> 0;
+
+// Floors, walls and windows come from each area's style ("tile floor", "blue wall" in a memory end up here)
+const FLOOR = {tile: ['#e9dcc4', '#cdb894'], wood: ['#b98a5a', '#a87a4c', '#c4956a'], stone: ['#b9b2a6', '#a9a297', '#c6bfb3'],
+  grass: ['#7fb069', '#74a65f', '#8aba72'], sand: ['#e6cf9c', '#dcc48f'], water: ['#3f8fb3', '#3a86a9'], earth: ['#a77d55', '#9c724c']};
+function drawFloor(x, y, a) {
+  const s = a.style || {};
+  const pal = view.hc ? ['#fff', '#ddd'] : s.floor_color ? [s.floor_color, shade(s.floor_color, .88)] : FLOOR[s.floor] || FLOOR.wood;
+  const c = s.floor === 'tile' ? pal[(x + y) % 2] : pal[hash(x, y) % pal.length];
+  poly([P(x, y), P(x + 1, y), P(x + 1, y + 1), P(x, y + 1)], c, s.floor === 'tile' ? 'rgba(255,255,255,.55)' : 'rgba(0,0,0,.08)');
+  if (view.hc) return;
+  if (s.floor === 'wood') line3([x, y + .5, 0], [x + 1, y + .5, 0], 'rgba(70,40,15,.25)', 1);
+  if (s.floor === 'grass' && hash(x, y) % 3 === 0) line3([x + .4, y + .5, 0], [x + .45, y + .5, 5], '#4d7f3c', 1.5);
+  if (s.floor === 'water' || s.floor === 'sand') {
+    const [sx, sy] = P(x + .5, y + .5);
+    g.strokeStyle = 'rgba(255,255,255,.3)'; g.lineWidth = 1; g.beginPath(); g.ellipse(sx, sy, 7, 3, 0, 0, Math.PI); g.stroke();
+  }
+}
+function drawWalls() {   // 2.5D: tall back and left walls (a cut-away room), a low hedge outdoors; 2D: a coloured border
+  S.areas.forEach((a, i) => {
+    const [x0, y0, w, h] = a.rect, s = a.style || {}, wc = view.hc ? '#222222' : s.wall || '#e8d6b3';
+    const side = s.outdoor ? '#6f9a55' : wc;
+    if (!view.iso) { g.strokeStyle = s.outdoor ? '#58804a' : wc; g.lineWidth = 6; g.strokeRect(...P(x0, y0), w * FT, h * FT); return; }
+    const tall = s.outdoor ? 12 : 58;
+    poly([P(x0, y0), P(x0 + w, y0), P(x0 + w, y0, tall), P(x0, y0, tall)], shade(side, .96), EDGE());
+    if (i === 0) poly([P(x0, y0), P(x0, y0 + h), P(x0, y0 + h, tall), P(x0, y0, tall)], shade(side, .8), EDGE());
+    if (s.outdoor) return;
+    poly([P(x0, y0, tall), P(x0 + w, y0, tall), P(x0 + w, y0, tall + 4), P(x0, y0, tall + 4)], shade(s.ceiling || wc, 1.25));
+    if (s.window) for (const wx of [x0 + 2, x0 + w - 4]) {   // "window frame" / "window bars" in the memory
+      poly([P(wx, y0, 20), P(wx + 1.6, y0, 20), P(wx + 1.6, y0, 44), P(wx, y0, 44)], view.hc ? '#fff' : '#bfe3f2', s.window);
+      for (const f of [.53, 1.07]) line3([wx + f, y0, 20], [wx + f, y0, 44], s.window, 2);
+    }
+  });
+}
+
+// Objects: one small drawing per look, tinted with the object's colour ("blue wooden table" is blue)
+const HEIGHT = {table: 24, seat: 28, radio: 24, jar: 22, books: 52, tree: 100, plant: 30, stall: 60, counter: 30, bicycle: 28,
+  lantern: 36, pearl: 16, telescope: 40, cylinder: 34, mat: 6, steps: 22, clock: 32, kite: 44, crate: 24, item: 28, host: 42};
+const BOOKS = ['#c8463c', '#3f7fc4', '#e8c547', '#4f9a52', '#8b62b5'];
+const LOOK = {
+  table: (x, y, w, d, c) => {
+    for (const [i, j] of [[.15, .2], [w - .25, .2], [.15, d - .3], [w - .25, d - .3]]) box(x + i, y + j, .1, .1, 0, 16, shade(c, .6));
+    box(x + .05, y + .1, w - .1, d - .2, 16, 6, c);
+  },
+  seat: (x, y, w, d, c) => { box(x + .15, y + .25, w - .3, d - .4, 0, 12, c); box(x + .15, y + .2, w - .3, .12, 12, 16, shade(c, .85)); },
+  radio: (x, y, w, d, c) => {
+    box(x + .2, y + .3, .6, .4, 0, 20, c); ell(x + .38, y + .7, 9, .08, '#2b1d12');
+    box(x + .58, y + .66, .14, .04, 6, 8, '#e8c547'); line3([x + .7, y + .4, 20], [x + .9, y + .2, 36], '#555', 1.5);
+  },
+  jar: (x, y, w, d, c) => {
+    for (const [i, j, h] of [[.3, .3, 20], [.68, .42, 16], [.42, .7, 14]]) {
+      cyl(x + i, y + j, .15, 0, h, c); cyl(x + i, y + j, .155, h, 3, shade(c, .55));
+    }
+  },
+  books: (x, y, w, d, c) => {
+    box(x + .05, y + .1, w - .1, d - .35, 0, 48, c);
+    for (let r = 0; r < 3; r++) for (let k = 0; k < 6; k++)
+      box(x + .15 + k * (w - .3) / 6, y + d - .3, (w - .3) / 6 - .03, .06, 4 + r * 15, 11, BOOKS[(k + r) % 5]);
+  },
+  tree: (x, y, w, d, c) => {
+    const cx = x + w / 2, cy = y + d / 2;
+    cyl(cx, cy, .12, 0, 46, '#6b4423');
+    for (const [i, j, z, r] of [[-.3, .1, 52, .5], [.3, -.1, 58, .48], [0, 0, 74, .46]]) ell(cx + i, cy + j, z, r, shade(c, z > 60 ? 1.15 : 1));
+  },
+  plant: (x, y, w, d, c) => {
+    cyl(x + .5, y + .5, .17, 0, 10, '#b5653a');
+    for (const [i, j, z] of [[-.12, 0, 18], [.12, 0, 20], [0, -.05, 26]]) ell(x + .5 + i, y + .5 + j, z, .14, shade(c, 1 + z / 100));
+  },
+  stall: (x, y, w, d, c) => {   // counter, two posts and a striped awning
+    box(x + .1, y + .2, w - .2, d - .35, 0, 22, '#a87a4c');
+    for (const i of [.12, w - .2]) box(x + i, y + .25, .07, .07, 22, 30, '#6b4423');
+    for (let k = 0; k < 4; k++) box(x + .05 + k * (w - .1) / 4, y + .05, (w - .1) / 4, d - .1, 52, 5, k % 2 ? '#fff4dc' : c);
+  },
+  counter: (x, y, w, d, c) => {
+    box(x + .05, y + .15, w - .1, d - .3, 0, 26, c); box(x, y + .1, w, d - .2, 26, 4, shade(c, 1.3));
+    box(x + w * .55, y + .3, w * .3, d - .6, 28, 1, '#7d868f');
+  },
+  bicycle: (x, y, w, d, c) => {
+    g.strokeStyle = view.hc ? '#000' : '#2b2b2b'; g.lineWidth = 2.5;
+    for (const p of [P(x + .25, y + .6, 11), P(x + .8, y + .45, 11)]) { g.beginPath(); g.arc(p[0], p[1], 10 * Z, 0, 7); g.stroke(); }
+    line3([x + .25, y + .6, 11], [x + .5, y + .5, 22], c, 3); line3([x + .5, y + .5, 22], [x + .8, y + .45, 11], c, 3);
+    line3([x + .5, y + .5, 22], [x + .45, y + .52, 28], '#333', 3);
+  },
+  lantern: (x, y, w, d, c) => {
+    const [sx, sy] = P(x + .5, y + .5, 24);
+    if (!view.hc) {   // a soft pool of light
+      const gr = g.createRadialGradient(sx, sy, 2, sx, sy, 34 * Z);
+      gr.addColorStop(0, shade(c, 1.3)); gr.addColorStop(1, 'rgba(255,220,150,0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(sx, sy, 34 * Z, 0, 7); g.fill();
+    }
+    box(x + .4, y + .4, .2, .2, 0, 10, '#6b4423'); line3([x + .5, y + .5, 10], [x + .5, y + .5, 16], '#6b4423', 2);
+    ell(x + .5, y + .5, 24, .15, c);
+  },
+  pearl: (x, y, w, d, c, o) => {
+    if (/stone/i.test(o.name)) for (const [i, j] of [[.25, .3], [.6, .45], [.35, .72]]) cyl(x + i, y + j, .14, 0, 4, c);
+    else { ell(x + .5, y + .5, 9, .17, c); ell(x + .45, y + .45, 13, .05, '#fff'); }
+  },
+  telescope: (x, y, w, d, c) => {
+    for (const [i, j] of [[.25, .7], [.75, .7], [.5, .25]]) line3([x + i, y + j, 0], [x + .5, y + .5, 22], '#5a4a3a', 2);
+    line3([x + .15, y + .65, 22], [x + .9, y + .25, 40], c, 9 * Z);
+  },
+  cylinder: (x, y, w, d, c) => { cyl(x + .5, y + .5, .2, 0, 28, c); cyl(x + .5, y + .5, .08, 28, 6, '#555555'); },
+  mat: (x, y, w, d, c) => { box(x + .05, y + .05, w - .1, d - .1, 0, 2, c); box(x + .2, y + .2, w - .4, d - .4, 2, 1, shade(c, 1.3)); },
+  steps: (x, y, w, d, c) => {   // three steps, tallest at the back
+    for (let k = 0; k < 3; k++) box(x + .05, y + .1 + k * (d - .2) / 3, w - .1, (d - .2) / 3, 0, 8 * (3 - k), shade(c, 1 + k * .08));
+  },
+  clock: (x, y, w, d, c) => { box(x + .3, y + .35, .4, .3, 0, 22, '#6b4423'); ell(x + .5, y + .65, 18, .16, c); ell(x + .5, y + .65, 18, .11, '#fff8e8'); },
+  kite: (x, y, w, d, c) => {
+    const [sx, sy] = P(x + .5, y + .5, 30);
+    poly([[sx, sy - 12 * Z], [sx + 9 * Z, sy], [sx, sy + 12 * Z], [sx - 9 * Z, sy]], c, EDGE());
+    line3([x + .5, y + .5, 18], [x + .4, y + .6, 0], '#555', 1);
+  },
+  crate: (x, y, w, d, c) => box(x + .1, y + .1, w - .2, d - .2, 0, 22, c),   // only used by --inject-faults
+  item: (x, y, w, d, c) => { box(x + .25, y + .25, .5, .5, 0, 10, '#cfc6b8'); ell(x + .5, y + .5, 20, .17, c); },   // pedestal
+  host: (x, y, w, d, c) => person(x + .5, y + .5, c),
+};
+function person(x, y, c) { cyl(x, y, .2, 0, 24, c); ell(x, y, 33, .14, '#f1d3b0'); ell(x, y - .03, 39, .12, '#3d2b1f', 1); }
+function drawObject(o, t) {
+  const [x, y] = o.pos, [w, d] = o.size;
+  if (view.iso) ell(x + w / 2, y + d / 2, 0, Math.max(w, d) * .38, 'rgba(0,0,0,.18)', 1);   // soft shadow
+  if (o === (st.has ? host : kp) && !st.won) {   // the next goal glows
+    const pulse = 0.5 + 0.5 * Math.sin(t / 300);
+    ell(x + w / 2, y + d / 2, 0, .42 + .06 * pulse, 'rgba(255,214,102,' + (.35 + .3 * pulse) + ')', 1);
+  }
+  (LOOK[o.look] || LOOK.item)(x, y, w, d, o.color || '#d9a066', o);
+}
+
+// Labels: placed one at a time; a label that would touch one already placed moves or is skipped (no overlaps)
+function labels() {
+  const placed = [], GAP = 6;
+  const put = (text, sx, sy, bold) => {
+    g.font = (bold ? 'bold 14px ' : '12px ') + 'Georgia,serif';
+    const w = g.measureText(text).width + 12, h = bold ? 20 : 18;
+    for (const dy of [0, -20, -40, 36]) {
+      const r = [Math.max(4, Math.min(CW - w - 4, sx - w / 2)), sy + dy - h, w, h];
+      const hit = placed.some(p => r[0] < p[0] + p[2] + GAP && p[0] < r[0] + r[2] + GAP && r[1] < p[1] + p[3] + GAP && p[1] < r[1] + r[3] + GAP);
+      if (hit) continue;
+      placed.push(r);
+      g.fillStyle = view.hc ? '#ff0' : bold ? 'rgba(43,30,18,.85)' : '#fbf3e4'; g.beginPath(); g.roundRect(r[0], r[1], w, h, 7); g.fill();
+      g.fillStyle = view.hc ? '#000' : bold ? '#fff' : '#3b2a1a'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(text, r[0] + w / 2, r[1] + h / 2 + 1); return;
+    }
+  };
+  if (view.prov) for (const o of visible()) {   // badges first: M = from your memory (solid ring), + = added by the system (dashed)
+    const [l, c] = o.provenance.origin === 'from_memory' ? ['M', '#0072b2'] : ['+', '#d55e00'], [sx, sy] = P(o.pos[0] + o.size[0], o.pos[1] + o.size[1] / 2);
+    placed.push([sx - 9, sy - 9, 18, 18]); g.fillStyle = c; g.beginPath(); g.arc(sx, sy, 8, 0, 7); g.fill();
+    g.setLineDash(l === '+' ? [3, 2] : []); g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); g.setLineDash([]);
+    g.fillStyle = '#fff'; g.font = 'bold 11px system-ui'; g.textAlign = 'center'; g.fillText(l, sx, sy + 1);
+  }
+  for (const a of S.areas) {   // then room names, on top of the back wall
+    const [sx, sy] = P(a.rect[0] + a.rect[2] / 2, a.rect[1], view.iso ? (a.style && a.style.outdoor ? 16 : 66) : 0);
+    put(a.name, sx, sy - (view.iso ? 0 : 6), true);
+  }
+  const target = st.won ? null : st.has ? host : kp;   // then the goal, the person, and whatever is nearest
+  for (const o of [target, host, st.has ? null : kp, nearest(2)].filter((o, i, l) => o && l.indexOf(o) === i)) {
+    const [sx, sy] = P(o.pos[0] + o.size[0] / 2, o.pos[1] + o.size[1] / 2, view.iso ? HEIGHT[o.look] || 28 : 0);
+    put((o === target ? '\u2605 ' : '') + o.name, sx, sy - (view.iso ? 6 : 16), false);
+  }
+}
+
+function draw(t = 0) {
+  g.fillStyle = view.hc ? '#000' : (S.theme && S.theme.bg) || '#2b2118'; g.fillRect(0, 0, CW, CH);
+  const cells = [...floor.entries()].map(([k, a]) => [...k.split(',').map(Number), a]).sort((p, q) => p[0] + p[1] - q[0] - q[1]);
+  cells.forEach(([x, y, a]) => drawFloor(x, y, a));
+  drawWalls();
+  // painter's order: everything standing on the floor is drawn back to front (by x + y of its front corner)
+  const items = visible().map(o => [o.pos[0] + o.size[0] + o.pos[1] + o.size[1], () => drawObject(o, t)]);
+  for (let i = 1; i < S.areas.length; i++) {   // low partition between two areas, with the door left open
+    const x = S.areas[i].rect[0] - 1, wall = view.hc ? '#222222' : (S.areas[i - 1].style || {}).wall || '#e8d6b3';
+    for (let y = S.areas[i].rect[1]; y < S.areas[i].rect[1] + S.areas[i].rect[3]; y++)
+      if (!floor.has(key(x, y))) items.push([x + y + 2, () => box(x, y, 1, 1, 0, 14, wall)]);
+  }
+  items.push([st.x + st.y + 2.5, () => {   // the player, carrying the keepsake above their head
+    if (view.iso) ell(st.x + .5, st.y + .5, 0, .3, 'rgba(0,0,0,.2)', 1);
+    person(st.x + .5, st.y + .5, '#56b4e9');
+    if (st.has) ell(st.x + .5, st.y + .5, 50 + 3 * Math.sin(t / 250), .1, kp.color || '#f0e442');
+  }]);
+  items.sort((p, q) => p[0] - q[0]).forEach(i => i[1]());
+  if (view.iso && !view.hc) {   // warm vignette
+    const v = g.createRadialGradient(CW / 2, CH * .45, CH * .3, CW / 2, CH / 2, CW * .7);
+    v.addColorStop(0, 'rgba(255,190,110,0.06)'); v.addColorStop(1, 'rgba(20,10,0,.45)'); g.fillStyle = v; g.fillRect(0, 0, CW, CH);
+  }
+  labels();
+}
+function update() {
+  $('title').textContent = S.title;
+  $('goal').textContent = st.won ? 'Memory complete. You revisited ' + seen.size + ' of ' + mine.length + ' things from this memory.'
+    : st.has ? 'Bring the ' + kp.name.toLowerCase() + ' to ' + host.name + '.'
+    : host.name + ' misses the ' + kp.name.toLowerCase() + '. Can you find it?';
+  $('msg').textContent = st.msg;
+  cv.setAttribute('aria-label', (view.iso ? '2.5D view' : '2D map') + ' of ' + S.title + '. Things here: ' + visible().map(o => o.name).join(', '));
+  $('bView').textContent = view.iso ? '2D map (V)' : '2.5D view (V)';
+  for (const [id, on] of [['bView', !view.iso], ['bProv', view.prov], ['bHc', view.hc]]) $(id).setAttribute('aria-pressed', on);
+  document.body.classList.toggle('hc', view.hc);
+}
+
+// Input: keys, on-screen buttons, touch pad, and clicking an object
+const KEYS = {w: [0, -1], arrowup: [0, -1], s: [0, 1], arrowdown: [0, 1], a: [-1, 0], arrowleft: [-1, 0], d: [1, 0], arrowright: [1, 0]};
+function toggle(k) {
+  if (k === 'v') { view.iso = !view.iso; layout(); }
+  if (k === 'p') view.prov = !view.prov; if (k === 'h') view.hc = !view.hc; if (k === 'r') return restart();
+  if (k === 'e') { const n = nearest(2); if (n) showCard(n); else st.msg = 'Nothing close enough. Walk up to something.'; }
+  update();
+}
+addEventListener('resize', () => layout());
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (KEYS[k]) { e.preventDefault(); move(...KEYS[k]); }
+  else if (k === ' ') { e.preventDefault(); toggle('e'); }
+  else if (k.length === 1 && 'vphre'.includes(k)) toggle(k);
+});
+cv.addEventListener('click', e => {   // screen -> grid cell (the inverse of P), then the object nearest that cell
+  const r = cv.getBoundingClientRect(), sx = (e.clientX - r.left) * CW / r.width, sy = (e.clientY - r.top) * CH / r.height;
+  const a = (sx - ox) / (TW / 2), b = (sy - oy) / (TH / 2);
+  const [x, y] = view.iso ? [(a + b) / 2, (b - a) / 2] : [(sx - ox) / FT, (sy - oy) / FT];
+  const o = nearest(1, Math.floor(x), Math.floor(y)); if (o) { showCard(o); update(); }
+});
+document.querySelectorAll('#pad button').forEach(b => b.onclick = () => move(...b.dataset.m.split(',').map(Number)));
+for (const [id, k] of [['bView', 'v'], ['bProv', 'p'], ['bHc', 'h'], ['bAgain', 'r']]) $(id).onclick = () => toggle(k);
+window.GAME = {state: st, spec: S, view, move, nearest, showCard, toggle};   // for tests, and to replay verification.solution_keys
+layout(); restart();
+(function frame(t) { draw(t); requestAnimationFrame(frame); })(0);
+</script>
