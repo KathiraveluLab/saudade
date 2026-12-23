@@ -25,7 +25,7 @@ def test_layout_object_overlap(good):
 def test_layout_out_of_bounds_and_outside_area(good):
     obj(good, "radio")["pos"] = [99, 99]
     assert "out_of_bounds" in codes(good)
-    obj(good, "radio")["pos"] = [13, 1]  # on the wall column between areas
+    obj(good, "radio")["pos"] = [13, 1]
     assert "outside_area" in codes(good)
 
 

@@ -14,7 +14,7 @@ class ExportRefused(Exception):
 
 
 def export_html(spec, path):
-    """Check everything again (never trust the caller), then write one standalone HTML file. Returns the path."""
+    """Check everything again, then write one standalone HTML file. Returns the path."""
     problems = [d["message"] for d in errors(verify(spec))]
     if problems:
         raise ExportRefused("verification failed: " + "; ".join(problems))
@@ -27,7 +27,7 @@ def export_html(spec, path):
     if not fid["ok"]:
         raise ExportRefused("nouns silently missing from the game: " + ", ".join(fid["silently_missing"]))
     spec = {**spec, "fidelity": fid, "verification": {"passed": True, "solution_keys": solve(spec)}}
-    blob = json.dumps(spec, ensure_ascii=False).replace("</", "<\\/")
+    blob = json.dumps(spec, ensure_ascii=False).replace("<", "\\u003c")
     html = TEMPLATE.read_text(encoding="utf-8").replace("__TITLE__", _esc(spec["title"])).replace("__SPEC__", blob)
     Path(path).write_text(html, encoding="utf-8")
     return Path(path)

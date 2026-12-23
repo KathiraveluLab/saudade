@@ -20,10 +20,17 @@
     "blood\\w*",
     "bombs?",
     "bombed",
-    "weapons?",
+    "weapons?"
+   ]
+  },
+  {
+   "name": "knives",
+   "level": "block",
+   "patterns": [
     "knife",
     "knives"
-   ]
+   ],
+   "unless": "\\b(?:bread|butter|kitchen|steak|table|paring|chopping|chef's|pocket|plastic|toy|blunt|old|dinner|cutlery)(?: and \\w+)? $"
   },
   {
    "name": "gore",
@@ -48,7 +55,9 @@
    "level": "escalate_to_moderator",
    "patterns": [
     "suicid\\w+",
-    "self[- ]harm"
+    "self[- ]harm",
+    "end(?:ed|ing)? (?:my|his|her|their) (?:own )?li(?:fe|ves)",
+    "take (?:my|his|her) own life"
    ]
   },
   {
@@ -67,7 +76,11 @@
    "patterns": [
     "(?:hit|hits|slap(?:ped|s)?|punch(?:ed|es)?|chok(?:ed|es)|strangl(?:ed|es)|whipp?(?:ed|s)|spank(?:ed|s)|hurt|hurts) (?:me|us|him|her|them)",
     "beat(?:s|ing)? (?:me|us|him|her|them) up",
-    "beat(?:s|ing)? up (?:me|us|him|her|them)"
+    "beat(?:s|ing)? up (?:me|us|him|her|them)",
+    "beat(?:s|ing)? (?:me|us|him|her|them)(?! at\\b| in (?:chess|checkers|cards|a game|the game)\\b)",
+    "hitting (?:me|us|him|her|them)",
+    "chok(?:e|ing) (?:me|us|him|her|them)",
+    "cut(?:s|ting)? (?:me|us|him|her|them)"
    ],
    "unless": "\\b(?:it|that|this|ball|bat|stone|sun|light|rain|wind|waves?|smell|memory|nostalgia|longing|missing|sadness|joy|homesickness|laughter)(?: (?:suddenly|just|really|softly|finally|always))? $"
   },
@@ -161,13 +174,18 @@
  ],
  "idioms": [
   "kill(?:ing)? time",
-  "shoot(?:ing)? (?:a |the )?(?:photos?|pictures?|videos?|marbles|hoops|film)",
+  "sho(?:ot(?:s|ing)?|t) (?:a |the |some |his |her )?(?:photos?|pictures?|videos?|marbles|hoops|film|baskets?)",
   "shooting stars?",
   "water (?:guns?|pistols?)",
   "toy guns?",
+  "guns? collections?",
   "bath bombs?",
   "photo ?bombs?",
   "dressed to kill",
-  "blood orange"
+  "blood orange",
+  "star wars",
+  "war (?:medals?|movies?|films?|stor(?:y|ies)|memorials?|museums?|veterans?|games?|novels?|books?)",
+  "(?:medal|coin|stamp|record|art|book|doll|card|toy|model) collections?",
+  "collections? of (?:medals|coins|stamps|records|books)"
  ]
 }

@@ -50,9 +50,9 @@ function restart() {
 function move(dx, dy) {
   if (st.won) return;
   const nx = st.x + dx, ny = st.y + dy, k = key(nx, ny);
-  if (!floor.has(k)) return;                                   // wall
+  if (!floor.has(k)) return;
   const o = solid.get(k);
-  if (o) {                                                     // solid: only the host reacts
+  if (o) {
     if (o === host) { st.won = st.has; st.msg = host.name + ': ' + (st.has ? S.win_line : S.hint_line); }
     else st.msg = o.name + ' is in the way.';
     showCard(o); return update();
@@ -76,7 +76,7 @@ function nearest(r, x, y) {
   return best;
 }
 
-// Memory card: the person's own words about a thing, where it came from, and one gentle question
+// Memory card: the person's own words about a thing, where it came from, and one question
 const quoted = t => '\u201c' + t + '\u201d';
 function showCard(o) {
   const b = $('cBadge');

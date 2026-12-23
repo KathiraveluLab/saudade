@@ -21,10 +21,10 @@ FLOOR_OF = {"kitchen": "tile", "library": "wood", "house": "wood", "home": "wood
             "forest": "grass", "beach": "sand", "Courtyard": "stone", "Garden": "grass", "Coral Garden": "sand",
             "Kelp Forest": "water"}
 # (word in the name, look). First match wins; the template has one small drawing per look.
-LOOKS = [("book|shelf|shelve|cupboard|almirah|cabinet", "books"), ("table|desk", "table"),
+LOOKS = [("book|shelf|shelve|cupboard|wardrobe|cabinet", "books"), ("table|desk", "table"),
          ("chair|bench|sofa|swing", "seat"), ("radio|gramophone|tape", "radio"),
-         ("plant|flower|seaweed|sea fan|kelp|coral", "plant"), ("tree|neem|banyan", "tree"),
-         ("jar|jam|pickle|mug|cup|pot|kettle|container|tiffin|bottle|bowl|chutney|glass", "jar"),
+         ("plant|flower|seaweed|sea fan|kelp|coral", "plant"), ("tree|oak", "tree"),
+         ("jar|jam|pickle|mug|cup|pot|kettle|container|bottle|bowl|glass", "jar"),
          ("stall|cart|shop", "stall"), ("counter|stove|oven|sink|fridge", "counter"), ("bicycle|bike", "bicycle"),
          ("lantern|lamp|candle", "lantern"), ("pearl|bubble|marble|ball|stone", "pearl"),
          ("telescope|camera", "telescope"), ("cylinder", "cylinder"), ("mat|rug|carpet", "mat"), ("step|stair", "steps"),
@@ -110,7 +110,7 @@ class RuleGenerator:
         seed = self.seed if self.seed is not None else int(hashlib.sha256(memory.encode()).hexdigest(), 16) % 10**9
         rng = random.Random(seed)
         setting = setting_of(memory, ex)
-        theme = "sea" if {w.lower() for w in re.findall(r"[A-Za-z]+", memory)} & SEA else "warm"
+        theme = "sea" if {w.lower() for w in re.findall(r"[^\W\d_]+", memory)} & SEA else "warm"
         th, taken, dropped = THEMES[theme], set(), []
 
         dropped += [{"name": p["name"], "stem": p["head"], "reason": "more than 3 places in the memory"}
@@ -146,6 +146,7 @@ class RuleGenerator:
             return o
 
         host_noun = ex["people"][0] if ex["people"] else None
+        dropped += [{"name": p, "stem": p, "reason": "only one person is placed"} for p in dict.fromkeys(ex["people"][1:])]
         host = place(host_noun.capitalize() if host_noun else th["host"], "host", areas[0],
                      _prov("from_memory", host_noun) if host_noun else _prov("added_by_system", "someone to hand the keepsake to"),
                      True, [1, 1])
@@ -214,17 +215,17 @@ def inject_faults(spec):
     solids = [o for o in spec["objects"] if o["solid"] and o["kind"] in ("furniture", "item") and
               o["area"] == spec["areas"][0]["id"]]
     if len(solids) >= 2:
-        solids[1]["pos"] = list(solids[0]["pos"])  # overlap
+        solids[1]["pos"] = list(solids[0]["pos"])
     sys = _prov("added_by_system", "draft fault")
     fault = {"kind": "decor", "size": [1, 1], "solid": True, "look": "crate", "color": DEFAULT_COLOR["crate"],
              "card": {"quote": "", "prompt": "A fault added on purpose to test the repair loop."}}
     door = spec["doors"][0]
     spec["objects"].append({**fault, "id": "stacked-crates", "name": "Stacked crates", "area": door["connects"][0],
-                            "pos": list(door["pos"]), "provenance": sys})  # blocked door
+                            "pos": list(door["pos"]), "provenance": sys})
     kp = next(o for o in spec["objects"] if o["id"] == spec["goal"]["keepsake"])
     area = next(a for a in spec["areas"] if a["id"] == kp["area"])
     cx, cy = area["rect"][0], area["rect"][1]
-    kp["pos"] = [cx, cy]  # corner, then wall it in
+    kp["pos"] = [cx, cy]
     for i, (dx, dy) in enumerate(((1, 0), (0, 1))):
         spec["objects"].append({**fault, "id": f"crate-{i + 1}", "name": "Crate", "area": area["id"],
                                 "pos": [cx + dx, cy + dy], "provenance": dict(sys)})

@@ -13,7 +13,7 @@ _ACTIVE = {}
 
 
 class GuardrailConfigError(ValueError):
-    """The rules file is missing, is not valid JSON, or has a bad rule. Nothing is guessed."""
+    """The rules file is missing, is not valid JSON, or has a bad rule."""
 
 
 def load_rules(path=None):
@@ -34,6 +34,9 @@ def load_rules(path=None):
             rules.append({"name": r["name"], "level": r["level"], "joy": bool(r.get("unless_joy")),
                           "re": re.compile(r"\b(?:%s)\b" % "|".join(parts), re.I),
                           "unless": re.compile(r["unless"], re.I) if r.get("unless") else None})
+        for key in ("block", "escalate_to_moderator"):
+            if not isinstance(cfg["messages"].get(key), str):
+                raise GuardrailConfigError(f"bad guardrail rules in {path}: messages.{key} must be a string")
         return {"name": path.name, "rules": rules, "messages": cfg["messages"],
                 "neg": set(cfg["negation_words"]), "joy": set(cfg["joy_words"]),
                 "idioms": re.compile("|".join(cfg["idioms"]), re.I) if cfg.get("idioms") else None}
@@ -91,7 +94,7 @@ def _suppress(cfg, rule, clause, m, span, idiom_spans):
     low = clause.lower()
     if any(a <= span[0] < b for a, b in idiom_spans):
         return "idiom"
-    before = re.findall(r"[a-z']+", low[:m.start()])[-4:]
+    before = re.findall(r"[a-z']+", low[:m.start()])[-2:]
     if any(w in cfg["neg"] or w.endswith("n't") for w in before):
         return "negated"
     if rule["unless"] and rule["unless"].search(low[:m.start()]):

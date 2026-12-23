@@ -39,14 +39,14 @@ def server(monkeypatch):
     def urlopen(req, timeout):
         seen.append(req)
         return FakeResponse(json.dumps(chat_answer(seen.reply)).encode())
-    seen = type("Seen", (list,), {"reply": '{"items": ["Blue table", "radio", "blue table", "kitchen knife"]}'})()
+    seen = type("Seen", (list,), {"reply": '{"items": ["Blue table", "radio", "blue table", "hunting gun"]}'})()
     monkeypatch.setattr(inputs.urllib.request, "urlopen", urlopen)
     return seen
 
 
 def test_groq_request_shape_and_parsing(monkeypatch, server, photo):
     monkeypatch.setenv("GROQ_API_KEY", "gsk_test")
-    assert describe_photo(photo, "groq") == ["blue table", "radio", "kitchen knife"]
+    assert describe_photo(photo, "groq") == ["blue table", "radio", "hunting gun"]
     req = server[0]
     body = json.loads(req.data)
     assert req.full_url == "https://api.groq.com/openai/v1/chat/completions"
@@ -81,8 +81,8 @@ def test_parse_items_handles_fences_thinking_and_junk():
 
 def test_confirm_lets_the_person_remove_fix_and_add():
     said, answers = [], iter(["-2", "1 red gas cylinder", "+ apple tree", "huh", ""])
-    out = confirm(["grey gas cylinder", "metal shelves", "kitchen knife"], ask=lambda _: next(answers), say=said.append)
-    assert out == ["red gas cylinder", "apple tree"]  # knife was flagged by the guardrail, so it started unticked
+    out = confirm(["grey gas cylinder", "metal shelves", "hunting gun"], ask=lambda _: next(answers), say=said.append)
+    assert out == ["red gas cylinder", "apple tree"]  # "hunting gun" was flagged by the guardrail, so it started unticked
     assert any("didn't understand" in s for s in said)
 
 
@@ -99,7 +99,7 @@ def test_cli_photo_with_model_and_confirmation(server, photo, tmp_path):
     assert code == 0
     tags = {o["name"]: o["provenance"]["input"] for o in spec["objects"] if o["provenance"]["origin"] == "from_memory"}
     assert tags["Blue table"] == "text"  # typed text wins when both inputs mention it
-    assert "Kitchen knife" not in tags  # flagged by the guardrail, so it started unticked and was never confirmed
+    assert "Hunting gun" not in tags  # flagged by the guardrail, so it started unticked and was never confirmed
     assert spec["inputs"][1]["describer"] == "ollama vision model, confirmed by participant"
 
 

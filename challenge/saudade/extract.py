@@ -16,10 +16,10 @@ PLACE = {"kitchen", "house", "home", "room", "garden", "lane", "street", "villag
          "temple", "market", "beach", "terrace", "rooftop", "courtyard", "library", "shop", "attic", "porch",
          "playground", "neighbourhood", "neighborhood", "kingdom", "castle", "palace", "forest", "farm",
          "orchard", "hostel", "bakery", "cafe", "park", "field", "treehouse", "hall", "campus", "college",
-         "university", "classroom", "canteen", "balcony", "veranda", "verandah", "office", "station", "apartment"}
+         "university", "classroom", "canteen", "balcony", "veranda", "office", "station", "apartment"}
 OUTDOOR = {"garden", "lane", "street", "village", "town", "city", "market", "beach", "terrace", "rooftop", "courtyard",
            "playground", "neighbourhood", "neighborhood", "kingdom", "forest", "farm", "orchard", "park", "field",
-           "campus", "balcony", "veranda", "verandah"}
+           "campus", "balcony", "veranda"}
 PERSON = {"grandmother", "grandfather", "grandma", "grandpa", "mother", "father", "mom", "dad", "mum", "aunt",
           "uncle", "sister", "brother", "cousin", "friend", "friends", "teacher", "neighbour", "neighbor",
           "shopkeeper", "baker", "cook", "whale", "dragon", "fairy", "mermaid", "turtle", "dolphin", "cat", "dog"}
@@ -27,12 +27,12 @@ CREATURE = {"whale", "dragon", "fairy", "mermaid", "turtle", "dolphin", "cat", "
 FURNITURE = {"table", "chair", "stove", "bed", "sofa", "shelf", "bench", "tree", "fountain", "stall", "cart",
              "desk", "cupboard", "swing", "well", "statue", "bridge", "palace", "castle", "counter", "oven",
              "door", "fireplace", "cabinet", "reef", "rock", "boat", "countertop", "bookshelf", "bookshelve",
-             "step", "stair", "staircase", "sink", "cylinder", "telescope", "fridge", "almirah"}
+             "step", "stair", "staircase", "sink", "cylinder", "telescope", "fridge", "wardrobe"}
 KEEPSAKE = {"jam", "photo", "letter", "locket", "shell", "pearl", "toy", "book", "kite", "ring", "bracelet",
-            "doll", "coin", "candy", "jar", "ball", "marble", "bangle", "key", "lantern", "map", "pickle"}
-ITEM = {"radio", "bicycle", "bike", "camera", "clock", "lamp", "basket", "pot", "kettle", "guitar", "carrom",
-        "cake", "sweet", "chutney", "bat", "tape", "gramophone", "umbrella", "hammock", "cup", "mug", "container",
-        "utensil", "tiffin", "bottle", "bowl", "plate", "glass", "stone", "flower", "plant", "rug", "mat"}
+            "doll", "coin", "candy", "jar", "ball", "marble", "key", "lantern", "map", "pickle"}
+ITEM = {"radio", "bicycle", "bike", "camera", "clock", "lamp", "basket", "pot", "kettle", "guitar",
+        "cake", "sweet", "bat", "tape", "gramophone", "umbrella", "hammock", "cup", "mug", "container",
+        "utensil", "bottle", "bowl", "plate", "glass", "stone", "flower", "plant", "rug", "mat"}
 ABSTRACT = {"song", "music", "smell", "memory", "laughter", "love", "joy", "stories", "story", "sound",
             "evening", "morning", "night", "summer", "winter", "monsoon", "rain", "game"}
 GENERIC = {"end", "way", "time", "day", "year", "thing", "lot", "bit", "kind", "sort", "part", "side", "place",
@@ -58,7 +58,7 @@ COLOURS = {"blue": "#3f7fc4", "red": "#c8463c", "green": "#4f9a52", "yellow": "#
 MATERIAL = {"wooden": "#9c6b3c", "wood": "#9c6b3c", "metal": "#9aa3ad", "steel": "#aab2ba", "iron": "#6f747a",
             "glass": "#a9d8e6", "ceramic": "#e6d7bd", "clay": "#b5653a", "terracotta": "#b9603a",
             "stone": "#9a948a", "pearl": "#f1ece0", "coral": "#ef8a6d", "bamboo": "#c8b06a", "copper": "#b8733f",
-            "jellyfish": "#b9a2f0", "mango": "#f0a830", "banyan": "#5b8f3e", "neem": "#5b8f3e"}
+            "jellyfish": "#b9a2f0", "mango": "#f0a830", "oak": "#5b8f3e"}
 
 
 def stem(word):
@@ -106,7 +106,7 @@ def extract(memory):
             _classify(state["cur"], state["det"], out, used)
         state["cur"], state["det"] = [], False
 
-    toks = list(re.finditer(r"[,:;.!?()\u2014]|\b(?:and|with|plus|but|or)\b|[A-Za-z]+(?:'[A-Za-z]+)?", memory, re.I))
+    toks = list(re.finditer(r"[,:;.!?()\u2014]|\b(?:and|with|plus|but|or)\b|[^\W\d_]+(?:'[^\W\d_]+)?", memory, re.I))
     for i, m in enumerate(toks):
         raw, low = m.group(), m.group().lower()
         if not raw[0].isalpha() or low in SEPWORDS:
@@ -132,7 +132,7 @@ def extract(memory):
         else:
             state["cur"].append((raw, base, low.endswith("'s")))
     flush()
-    words = {w.lower() for w in re.findall(r"[A-Za-z]{2,}", memory)}
+    words = {w.lower() for w in re.findall(r"[^\W\d_]{2,}", memory)}
     known = DET | PREP | CLAUSE | SEPWORDS | {w for w in used}
     stems = {stem(u) for u in used}
     out["unclassified"] = sorted(w for w in words - known if stem(w) not in stems)
@@ -184,7 +184,7 @@ def _classify(cur, had_det, out, used):
 
 
 def setting_of(memory, ex):
-    words = {w.lower() for w in re.findall(r"[A-Za-z]+", memory)}
+    words = {w.lower() for w in re.findall(r"[^\W\d_]+", memory)}
     if words & IMAGINARY:
         return "imaginary"
     return "real_place" if ex["proper"] else "personal_place"

@@ -39,16 +39,18 @@ python3 -m saudade "My grandmother's kitchen in Lisbon: the blue table, strawber
 
 Open `game.html` in a browser.
 
-Options: `--inject-faults`, `--reject ID,ID`, `--approve-flagged`, `--guardrail-config FILE`, `--setting ...`,
+Options: `--inject-faults`, `--reject ID,ID`, `--approve-flagged`, `--guardrail-config FILE`, `--check-config`, `--setting ...`,
 `--photo-items "oak tree, red bicycle"`, `--photo FILE --provider ollama|groq`, `--json FILE`, `--log FILE` (`-h` explains them).
 
 Exit codes: 0 ok, 2 guardrail redirect, 3 waiting for a moderator, 4 loop did not converge, 5 export refused,
-6 bad option, bad guardrail config or photo error.
+6 bad option, bad guardrail config, photo error or unwritable output path.
 
 ## Guardrail config
 
 The rules are in `saudade/guardrail_rules.json`, not in code. Copy it, edit it, pass `--guardrail-config`.
-A broken file is an error (exit 6), never a silent fallback.
+A broken file, or one without `messages.block` or `messages.escalate_to_moderator`, is an error (exit 6), never a silent fallback.
+Before a workshop, check a rules file with `python3 -m saudade --check-config [--guardrail-config FILE]`:
+it runs three fixed memories (a warm one, a bittersweet one, a harm phrase) and exits 0, or 6 if the file is invalid or a verdict differs.
 
 | level | effect |
 |---|---|
@@ -82,7 +84,7 @@ The model returns a list such as `blue table, metal shelves, gas cylinder`. The 
 
 ## Tested
 
-- `pytest`: 97 tests pass (photo step with mocked HTTP).
+- `pytest`: 131 tests pass (photo step with mocked HTTP).
 - Three sample memories with broken drafts converge in 3-4 rounds; the games were won with the solution keys in headless Chrome.
 - Guardrail on 52 sentences I wrote myself: 50 exact matches, precision 0.92, recall 0.92. Some were written after
   the rules, so this is optimistic.
@@ -95,6 +97,8 @@ The model returns a list such as `blue table, metal shelves, gas cylinder`. The 
   Unknown objects get a coloured pedestal.
 - Memory card questions are fixed per object kind.
 - The extractor is word lists and rules; it skips nouns in verb clauses and lists them as unclassified.
+  Word lists are English. Accented words stay whole, but a memory in another language is not understood,
+  and its words become objects.
 - The guardrail is keywords and patterns: it misses euphemisms and unlisted harm phrasings, and has false alarms
   ("her killer cookie recipe"). A person still needs to be there.
 - Area-level layout faults are detected but not repaired; they escalate.

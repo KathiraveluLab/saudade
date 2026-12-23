@@ -12,7 +12,7 @@ def test_every_noun_is_present_in_a_normal_build():
     spec = build(KITCHEN, RuleGenerator())["spec"]
     f = spec["fidelity"]
     assert f["ok"] and {"kitchen", "grandmother", "table", "jam", "radio", "lisbon"} <= set(f["present"])
-    assert "song" in f["abstract_skipped"]  # honest: abstract nouns are not drawn
+    assert "song" in f["abstract_skipped"]  # abstract nouns are not drawn
 
 
 def test_missing_noun_without_explanation_is_caught(good):

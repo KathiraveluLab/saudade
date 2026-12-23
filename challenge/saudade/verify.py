@@ -124,10 +124,10 @@ def safety(spec):
 
 def provenance(spec):
     """A from_memory claim must be traceable to words in the memory text."""
-    words = {stem(w) for w in re.findall(r"[A-Za-z]+", spec["memory"])}
+    words = {stem(w) for w in re.findall(r"[^\W\d_]+", spec["memory"])}
     out = []
     for o in spec["objects"] + spec["areas"]:
         src = o["provenance"]
-        if src["origin"] == "from_memory" and not ({stem(w) for w in re.findall(r"[A-Za-z]+", str(src["source"]))} & words):
+        if src["origin"] == "from_memory" and not ({stem(w) for w in re.findall(r"[^\W\d_]+", str(src["source"]))} & words):
             out.append(_d("provenance", "false_provenance", f"{o['id']} claims the memory but its source is not in it", [o["id"]]))
     return out

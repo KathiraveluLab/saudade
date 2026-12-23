@@ -12,7 +12,7 @@ import urllib.request
 from . import guardrail
 
 KINDS = ("text", "image")  # priority order when an element appears in both
-PROVIDERS = {  # name: (chat URL, env var holding the key or None, default model). Models read from the docs on 6 Dec 2026.
+PROVIDERS = {  # name: (chat URL, env var holding the key or None, default model).
     "groq": ("https://api.groq.com/openai/v1/chat/completions", "GROQ_API_KEY", "qwen/qwen3.8-27b"),
     "ollama": (os.environ.get("OLLAMA_HOST", "http://localhost:11434") + "/v1/chat/completions", None, "gemma3"),
 }
@@ -22,7 +22,7 @@ PROMPT = ("This photo shows someone's happy place. List only concrete objects, p
 
 
 class PhotoError(RuntimeError):
-    """The photo could not be described (no key, network, rate limit, unusable answer). Nothing is made up."""
+    """The photo could not be described (no key, network, rate limit, unusable answer)."""
 
 
 def describe_photo(path, provider, timeout=180):
@@ -37,8 +37,11 @@ def describe_photo(path, provider, timeout=180):
             raise PhotoError(f"{provider} needs a free API key in {key_env}")
         headers["Authorization"] = "Bearer " + os.environ[key_env]
     mime = mimetypes.guess_type(str(path))[0] or "image/jpeg"
-    with open(path, "rb") as f:
-        image = f"data:{mime};base64,{base64.b64encode(f.read()).decode()}"
+    try:
+        with open(path, "rb") as f:
+            image = f"data:{mime};base64,{base64.b64encode(f.read()).decode()}"
+    except OSError as e:
+        raise PhotoError(f"cannot read photo {path}: {e.strerror}") from e
     body = {"model": model, "temperature": 0.2, "response_format": {"type": "json_object"},
             "messages": [{"role": "user", "content": [{"type": "text", "text": PROMPT},
                                                       {"type": "image_url", "image_url": {"url": image}}]}]}
@@ -63,7 +66,7 @@ def parse_items(reply):
         raise PhotoError("the model did not return a list of items")
     out = []
     for it in items[:10]:
-        it = " ".join(re.sub(r"[^A-Za-z0-9' -]", " ", str(it)).split()[:5]).lower()
+        it = " ".join(re.sub(r"[^\w' -]|[\d_]", " ", str(it)).split()[:5]).lower()
         if it and it not in out:
             out.append(it)
     return out
@@ -116,13 +119,13 @@ def combine(parts):
 def tag_inputs(spec, parts):
     """Record which input each from_memory element came from (first match in KINDS order, plus any others)."""
     from .extract import stem
-    words = {p["kind"]: {stem(w) for w in re.findall(r"[A-Za-z]+", p["text"])} for p in parts}
+    words = {p["kind"]: {stem(w) for w in re.findall(r"[^\W\d_]+", p["text"])} for p in parts}
     order = [k for k in KINDS if k in words]
     for el in spec["areas"] + spec["objects"] + spec.get("surfaces", []):
         prov = el["provenance"]
         if prov["origin"] != "from_memory":
             continue
-        src = {stem(w) for w in re.findall(r"[A-Za-z]+", str(prov["source"]))}
+        src = {stem(w) for w in re.findall(r"[^\W\d_]+", str(prov["source"]))}
         found = [k for k in order if src & words[k]]
         prov["input"] = found[0] if found else "text"
         prov["also_in"] = found[1:]
