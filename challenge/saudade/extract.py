@@ -16,10 +16,12 @@ PLACE = {"kitchen", "house", "home", "room", "garden", "lane", "street", "villag
          "temple", "market", "beach", "terrace", "rooftop", "courtyard", "library", "shop", "attic", "porch",
          "playground", "neighbourhood", "neighborhood", "kingdom", "castle", "palace", "forest", "farm",
          "orchard", "hostel", "bakery", "cafe", "park", "field", "treehouse", "hall", "campus", "college",
-         "university", "classroom", "canteen", "balcony", "veranda", "office", "station", "apartment"}
+         "university", "classroom", "canteen", "balcony", "veranda", "office", "station", "apartment",
+         "harbour", "harbor", "pier", "dock", "quay", "river", "lake", "pond", "riverbank"}
 OUTDOOR = {"garden", "lane", "street", "village", "town", "city", "market", "beach", "terrace", "rooftop", "courtyard",
            "playground", "neighbourhood", "neighborhood", "kingdom", "forest", "farm", "orchard", "park", "field",
-           "campus", "balcony", "veranda"}
+           "campus", "balcony", "veranda", "harbour", "harbor", "pier", "dock", "quay", "river", "lake", "pond",
+           "riverbank"}
 PERSON = {"grandmother", "grandfather", "grandma", "grandpa", "mother", "father", "mom", "dad", "mum", "aunt",
           "uncle", "sister", "brother", "cousin", "friend", "friends", "teacher", "neighbour", "neighbor",
           "shopkeeper", "baker", "cook", "whale", "dragon", "fairy", "mermaid", "turtle", "dolphin", "cat", "dog"}

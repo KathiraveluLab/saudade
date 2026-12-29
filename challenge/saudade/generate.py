@@ -18,7 +18,8 @@ THEMES = {
 FLOOR_OF = {"kitchen": "tile", "library": "wood", "house": "wood", "home": "wood", "room": "wood", "attic": "wood",
             "courtyard": "stone", "lane": "stone", "street": "stone", "market": "stone", "temple": "stone",
             "garden": "grass", "park": "grass", "field": "grass", "farm": "grass", "orchard": "grass", "campus": "grass",
-            "forest": "grass", "beach": "sand", "Courtyard": "stone", "Garden": "grass", "Coral Garden": "sand",
+            "forest": "grass", "beach": "sand", "harbour": "stone", "harbor": "stone", "pier": "wood", "dock": "wood",
+            "quay": "stone", "Courtyard": "stone", "Garden": "grass", "Coral Garden": "sand",
             "Kelp Forest": "water"}
 # (word in the name, look). First match wins; the template has one small drawing per look.
 LOOKS = [("book|shelf|shelve|cupboard|wardrobe|cabinet", "books"), ("table|desk", "table"),
@@ -28,7 +29,7 @@ LOOKS = [("book|shelf|shelve|cupboard|wardrobe|cabinet", "books"), ("table|desk"
          ("stall|cart|shop", "stall"), ("counter|stove|oven|sink|fridge", "counter"), ("bicycle|bike", "bicycle"),
          ("lantern|lamp|candle", "lantern"), ("pearl|bubble|marble|ball|stone", "pearl"),
          ("telescope|camera", "telescope"), ("cylinder", "cylinder"), ("mat|rug|carpet", "mat"), ("step|stair", "steps"),
-         ("clock", "clock"), ("kite|letter|photo|map", "kite"), ("crate", "crate")]
+         ("clock", "clock"), ("boat", "boat"), ("kite|letter|photo|map", "kite"), ("crate", "crate")]
 DEFAULT_COLOR = {"table": "#9c6b3c", "seat": "#a0703f", "radio": "#7a4b2a", "jar": "#e3a648", "books": "#8a5a34",
                  "tree": "#4f8f45", "plant": "#5aa05a", "stall": "#c8463c", "counter": "#b08a63", "bicycle": "#3f7fc4",
                  "lantern": "#f2c14e", "pearl": "#f1ece0", "telescope": "#c9a03f", "cylinder": "#c8463c",
