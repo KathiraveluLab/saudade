@@ -190,15 +190,15 @@ const FLOOR = {tile: ['#e9dcc4', '#cdb894'], wood: ['#b98a5a', '#a87a4c', '#c495
 function drawFloor(x, y, a) {
   const s = a.style || {}, q = [P(x, y), P(x + 1, y), P(x + 1, y + 1), P(x, y + 1)], hsh = hash(x, y);
   if (pretty()) {
-    if (!s.outdoor && s.floor !== 'wood') {   // warm checker, low contrast
+    if (!s.outdoor && s.floor !== 'wood') {   // warm checker
       const warm = (x + y) % 2 === 0;
-      poly(q, warm ? '#f1e3c8' : '#dcb48c');
+      poly(q, warm ? '#f8ebcd' : '#d99a62');
       return outline(q, 'rgba(120,85,50,.22)', .8);
     }
     if (s.floor === 'grass') {
       poly(q, ['#6fa653', '#77ad5a', '#689e4d'][hsh % 3]); g.lineCap = 'round';
       for (let k = 0; k < 4; k++) {
-        const [sx, sy] = P(x + .15 + ((hsh >> (k * 2)) % 7) / 10, y + .15 + ((hsh >> (k * 3 + 1)) % 7) / 10);
+        const [sx, sy] = P(x + .15 + ((hsh >>> (k * 2)) % 7) / 10, y + .15 + ((hsh >>> (k * 3 + 1)) % 7) / 10);
         g.strokeStyle = k % 2 ? '#8cc46a' : '#4f8538'; g.lineWidth = 1.3 * Z;
         g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + (k - 1.5) * 1.5 * Z, sy - 5 * Z); g.stroke();
       }
@@ -233,7 +233,7 @@ function plaster(pts, top, bot) {
     const h = hash(k, 7 + Math.round(xs[0]));
     g.fillStyle = k % 2 ? 'rgba(255,255,255,.05)' : 'rgba(120,80,40,.05)';
     g.beginPath(); g.ellipse(Math.min(...xs) + (h % 1000) / 1000 * (Math.max(...xs) - Math.min(...xs)),
-      Math.min(...ys) + ((h >> 10) % 1000) / 1000 * (Math.max(...ys) - Math.min(...ys)), 9 * Z, 5 * Z, 0, 0, 7); g.fill();
+      Math.min(...ys) + ((h >>> 10) % 1000) / 1000 * (Math.max(...ys) - Math.min(...ys)), 9 * Z, 5 * Z, 0, 0, 7); g.fill();
   }
   g.restore();
 }
@@ -378,8 +378,9 @@ LOOK.radio = (x, y, w, d, c) => {
   g.beginPath(); g.moveTo(dx, dy); g.lineTo(dx + 2 * Z, dy - 3 * Z); g.strokeStyle = '#b23a2e'; g.stroke();
   line3([x + .78, y + .4, 24], [x + 1.0, y + .12, 44], '#666', 1.4 * Z);
 };
-LOOK.jar = (x, y, w, d, c) => {
+LOOK.jar = (x, y, w, d, c, o) => {
   if (!pretty()) return PLAIN.jar(x, y, w, d, c);
+  if (/strawberr/i.test(o.name)) c = '#c8281e';
   const [sx, sy] = P(x + .5, y + .5, 0), u = U() * 1.15, rx = 9.5 * u, top = sy - 25 * u, bot = sy - 2 * u;
   g.beginPath(); g.moveTo(sx - rx, top); g.lineTo(sx - rx, bot - 3 * u); g.ellipse(sx, bot - 3 * u, rx, rx / 2, 0, Math.PI, 0, true); g.lineTo(sx + rx, top); g.closePath();
   const gr = g.createLinearGradient(sx - rx, 0, sx + rx, 0);
@@ -448,14 +449,19 @@ LOOK.boat = (x, y, w, d, c) => {   // shifted into the water past the nearest op
   const [dx, dy, n] = sides[0], off = n + .15;
   const [ox, oy] = n >= 12 ? [0, 0] : [dx > 0 ? off : dx < 0 ? -off - w + 1 : 0, dy > 0 ? off : dy < 0 ? -off - d + 1 : 0];
   x += ox; y += oy;
-  const y0 = y + .12, d0 = .76, top = 9, bot = -2;
-  const side = [P(x + .1, y0 + d0, bot), P(x + w - .45, y0 + d0, bot + 1), P(x + w + .05, y0 + d0 * .5, top + 3), P(x + w - .45, y0 + d0, top), P(x + .05, y0 + d0, top)];
-  vgrad(side, shade(c, .95), shade(c, .6)); outline(side);
-  const deck = [P(x + .05, y0, top), P(x + w - .45, y0, top), P(x + w + .05, y0 + d0 * .5, top + 3), P(x + w - .45, y0 + d0, top), P(x + .05, y0 + d0, top)];
-  poly(deck, '#d9b98a'); outline(deck);
-  poly([P(x + .2, y0 + .12, top), P(x + w - .55, y0 + .12, top), P(x + w - .25, y0 + d0 * .5, top + 2), P(x + w - .55, y0 + d0 - .12, top), P(x + .2, y0 + d0 - .12, top)], '#5e3c22');
-  box(x + w * .42, y0 + .1, .18, d0 - .2, top - 1, 2, '#c49a66');
-  line3([x + .1, y0 + d0, bot], [x - .3, y0 + d0 + .6, 0], '#e6d3a8', 1.2 * Z);
+  const cx = x + w / 2, cy = y + d / 2, L = Math.max(w, 1.6) * .62, B = .42;
+  const at = (a, b, z) => P(cx + a, cy + b, z);
+  const hull = (k, z) => [at(-L * k, 0, z), at(-L * .72 * k, -B * k, z), at(L * .45 * k, -B * k, z), at(L * k, 0, z),
+    at(L * .45 * k, B * k, z), at(-L * .72 * k, B * k, z)];
+  const top = hull(1, 9), low = hull(.86, -3);
+  g.fillStyle = 'rgba(10,30,50,.28)'; poly(hull(1.15, -4));
+  for (const idx of [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0]]) {
+    const [i, j] = idx, side = [top[i], top[j], low[j], low[i]];
+    vgrad(side, shade(c, j <= 3 && i < 3 ? .8 : .95), shade(c, .5)); outline(side);
+  }
+  poly(top, '#e2c69a'); outline(top);
+  poly(hull(.74, 9), '#6a4526');
+  for (const a of [-L * .3, L * .25]) poly([at(a - .07, -B * .8, 10), at(a + .07, -B * .8, 10), at(a + .07, B * .8, 10), at(a - .07, B * .8, 10)], '#c49a66', INK);
 };
 
 function person(x, y, c, kind = 'player') {
@@ -514,7 +520,9 @@ function softShadow(x, y, rx, ry, alpha) {
 }
 function drawObject(o, t) {
   const [x, y] = o.pos, [w, d] = o.size;
-  if (pretty()) softShadow(x + w / 2, y + d / 2, Math.max(w, d) * .42, Math.max(w, d) * .2, .32);
+  if (pretty()) {
+    if (!(WET && o.look === 'boat')) softShadow(x + w / 2, y + d / 2, Math.max(w, d) * .42, Math.max(w, d) * .2, .32);
+  }
   else if (view.iso) ell(x + w / 2, y + d / 2, 0, Math.max(w, d) * .38, 'rgba(0,0,0,.18)', 1);   // soft shadow
   if (o === (st.has ? host : kp) && !st.won) {   // the next goal glows
     const pulse = 0.5 + 0.5 * Math.sin(t / 300);
@@ -596,7 +604,7 @@ function backdrop() {
   g.fillStyle = wg; g.fillRect(0, top, CW, CH - top);
   g.fillStyle = 'rgba(255,225,190,.35)'; g.fillRect(0, top, CW, 2 * Z);
   for (let k = 0; k < 70; k++) {
-    const h = hash(k, 5), sx = (h % 1000) / 1000 * CW, sy = top + 8 * Z + ((h >> 10) % 1000) / 1000 * (CH - top);
+    const h = hash(k, 5), sx = (h % 1000) / 1000 * CW, sy = top + 8 * Z + ((h >>> 10) % 1000) / 1000 * (CH - top);
     g.strokeStyle = k % 3 ? 'rgba(220,245,255,.35)' : 'rgba(255,220,180,.45)'; g.lineWidth = 1.4 * Z;
     g.beginPath(); g.moveTo(sx - 8 * Z, sy); g.quadraticCurveTo(sx, sy - 2.5 * Z, sx + 8 * Z, sy); g.stroke();
   }
