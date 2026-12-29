@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saudade · Courtyard round trip</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#191e1e;color:#f5e9d5;font:16px system-ui}
+main{max-width:960px;margin:auto;padding:24px}h1{font:2.4rem Georgia,serif;margin:0 0 8px}
+p{line-height:1.5;margin:8px 0 16px}.controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:12px}
+select,button{font:inherit;padding:7px 9px;background:#303b38;color:inherit;border:1px solid #74857b;border-radius:5px}
+canvas{display:block;width:100%;height:auto;background:#394844;border:1px solid #8f8675;border-radius:8px}
+canvas:focus-visible{outline:3px solid #e8ba75}#status{color:#ead3ab}
+</style>
+<main>
+<h1>Courtyard round trip</h1>
+<p>W/S walk, A/D sidestep, ←/→ turn, E enter or leave. Click the view to resume movement after using the controls.</p>
+<div class="controls">
+<label>Layout <select id="layout">
+<option value="valid">Valid round trips</option><option value="blocked">Blocked indoor spawn</option>
+<option value="narrow">Passage too narrow</option><option value="wide">Passage fits player</option>
+<option value="sealed">Unreachable indoor exit</option><option value="crossed">Wrong outdoor return</option>
+</select></label>
+<button id="verify">Verify layout</button><button id="reset">Restart</button>
+</div>
+<canvas id="world" width="720" height="400" tabindex="0" aria-label="First-person courtyard and venue scene"></canvas>
+<p id="status" role="status"></p>
+</main>
+<script>
+'use strict';
+
+const courtyard = {
+  title: 'Courtyard', width: 12, height: 8,
+  walls: [...Array.from({length:12}, (_,x) => [x,0,x < 6 ? 'book' : 'cafe']),
+    [4,3,'tree'], [7,5,'tree'], [0,5,'stone'], [11,5,'stone']]
+};
+const interior = {
+  width: 8, height: 7, spawn: [2.5,5.5], exit: [5.5,5.5],
+  walls: [[2,2,'shelf'],[3,2,'shelf'],[5,2,'shelf'],[6,3,'shelf']]
+};
+const venues = {
+  bookshop: { ...interior, title: 'Bookshop', outside: [2.5,1.45], yaw: -Math.PI/2 },
+  cafe: { ...interior, walls: [[2,2,'counter'],[3,2,'counter'],[5,2,'counter'],[6,3,'counter']],
+    title: 'Café', outside: [9.5,1.45], yaw: -Math.PI/2 }
+};
+const palette = {
+  book: [174,115,79], cafe: [203,160,108], shelf: [136,90,62],
+  counter: [95,120,99], tree: [78,113,70], stone: [143,127,105], boundary: [127,112,89]
+};
+const radius = .19;
+const courtyardSpawn = [2.5, 2.6];
+const interactionRange = .63;
+const choose = document.getElementById('layout');
+const canvas = document.getElementById('world');
+const ctx = canvas.getContext('2d');
+const status = document.getElementById('status');
+const keys = new Set();
+let sceneId, area, position, angle, message, lastFrame;
+
+function getVenue(id) {
+  const venue = venues[id];
+  if (id !== 'bookshop') return venue;
+  if (choose.value === 'blocked') return { ...venue, walls: [...venue.walls, [2,5,'shelf']] };
+  if (choose.value === 'narrow' || choose.value === 'wide') {
+    const gap = choose.value === 'narrow' ? .3 : .5;
+    const gapStart = (venue.width-gap)/2;
+    return { ...venue, spawn: [4,5.5], exit: [4,1.5],
+      walls: [[0,3.25,'shelf',gapStart,.5], [gapStart+gap,3.25,'shelf',venue.width-gapStart-gap,.5]] };
+  }
+  if (choose.value === 'sealed') return { ...venue, walls: [...venue.walls,
+    ...Array.from({length:venue.height}, (_,y) => [4,y,'shelf'])] };
+  return venue;
+}
+
+function walkable(scene, x, y) {
+  if (x < radius || y < radius || x > scene.width-radius || y > scene.height-radius) return false;
+  return scene.walls.every(wall => {
+    const [wx,wy] = wall;
+    const wallWidth = wall[3] === undefined ? 1 : wall[3];
+    const wallHeight = wall[4] === undefined ? 1 : wall[4];
+    const dx = x-Math.max(wx,Math.min(x,wx+wallWidth));
+    const dy = y-Math.max(wy,Math.min(y,wy+wallHeight));
+    return dx*dx+dy*dy >= radius*radius;
+  });
+}
+
+// Check the whole axis-aligned move against the player's circular footprint.
+function canMove(scene, from, to) {
+  if (from[0] !== to[0] && from[1] !== to[1]) return false;
+  if (!walkable(scene,...to)) return false;
+  const horizontal = from[1] === to[1];
+  const axis = horizontal ? 0 : 1;
+  const other = 1-axis;
+  const lo = Math.min(from[axis],to[axis]);
+  const hi = Math.max(from[axis],to[axis]);
+  return scene.walls.every(wall => {
+    const extent = [wall[3] === undefined ? 1 : wall[3],wall[4] === undefined ? 1 : wall[4]];
+    const across = Math.max(wall[other]-from[other],0,from[other]-wall[other]-extent[other]);
+    const along = Math.max(wall[axis]-hi,0,lo-wall[axis]-extent[axis]);
+    return across*across + along*along >= radius*radius;
+  });
+}
+
+function near(point, target) {
+  return Math.hypot(point[0]-target[0],point[1]-target[1]) <= interactionRange;
+}
+
+function returnPoint(id) {
+  return choose.value === 'crossed' && id === 'bookshop' ? venues.cafe.outside : venues[id].outside;
+}
+
+function sampleAxis(scene, axis, start, target) {
+  const limit = axis === 0 ? scene.width : scene.height;
+  const points = [radius, limit - radius, start, target];
+  for (const wall of scene.walls) {
+    const size = wall[axis + 3] ?? 1;
+    points.push(wall[axis] - radius, wall[axis] + size + radius);
+  }
+  const edges = [...new Set(points.filter(point => point >= radius && point <= limit - radius))]
+    .sort((a, b) => a - b);
+  // Keep a sample inside each clearance interval, even when the gap is off-grid.
+  return edges.flatMap((edge, i) => i === 0 ? [edge] : [(edges[i - 1] + edge) / 2, edge]);
+}
+
+function reachable(scene, start, target) {
+  if (!walkable(scene, ...start)) return false;
+  const xs = sampleAxis(scene, 0, start[0], target[0]);
+  const ys = sampleAxis(scene, 1, start[1], target[1]);
+  const directions = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const queue = [[xs.indexOf(start[0]), ys.indexOf(start[1])]];
+  const seen = new Set([queue[0].join(',')]);
+
+  for (let i = 0; i < queue.length; i++) {
+    const [x, y] = queue[i];
+    const from = [xs[x], ys[y]];
+    if (near(from, target)) return true;
+
+    for (const [dx, dy] of directions) {
+      const nx = x + dx;
+      const ny = y + dy;
+      if (nx < 0 || nx >= xs.length || ny < 0 || ny >= ys.length) continue;
+      const key = nx + ',' + ny;
+      if (seen.has(key) || !canMove(scene, from, [xs[nx], ys[ny]])) continue;
+      seen.add(key);
+      queue.push([nx, ny]);
+    }
+  }
+  return false;
+}
+
+function verify() {
+  for (const id of Object.keys(venues)) {
+    const room = getVenue(id);
+    if (!reachable(courtyard, courtyardSpawn, room.outside)) {
+      return room.title + ': no route found from the courtyard spawn to the entrance';
+    }
+    if (!walkable(room, ...room.spawn)) return room.title + ': indoor spawn blocked';
+    if (!reachable(room, room.spawn, room.exit)) {
+      return room.title + ': no route found from the indoor spawn to the exit';
+    }
+    const destination = returnPoint(id);
+    if (!walkable(courtyard, ...destination)) return room.title + ': outdoor return blocked';
+    if (destination.some((value, index) => value !== room.outside[index])) {
+      return room.title + ': exit returns to the wrong entrance';
+    }
+  }
+  return 'Verified: both venues have reachable entrances and exits, and matching returns';
+}
+
+function nearby() {
+  if (sceneId !== 'courtyard') return near(position,area.exit) ? sceneId : undefined;
+  return Object.keys(venues).find(id => near(position,venues[id].outside));
+}
+
+function report() {
+  const id = nearby();
+  const prompt = id ? (sceneId === 'courtyard' ? 'E to enter '+venues[id].title : 'E to leave') : '';
+  const place = sceneId === 'courtyard' && id ? 'Courtyard near '+venues[id].title : area.title;
+  const next = message ? message + (prompt ? ' · '+prompt : '') : place + (prompt ? ' · '+prompt : '');
+  if (status.textContent !== next) status.textContent = next;
+}
+
+function enterOrLeave() {
+  const id = nearby();
+  if (!id) return;
+  message = '';
+  if (sceneId === 'courtyard') {
+    const room = getVenue(id);
+    if (!walkable(room,...room.spawn)) {
+      message = room.title + ': indoor spawn blocked';
+      report();
+      return;
+    }
+    sceneId = id;
+    area = room;
+    position = [...room.spawn];
+    angle = room.yaw;
+  } else {
+    position = [...returnPoint(id)];
+    sceneId = 'courtyard';
+    area = courtyard;
+    angle = Math.PI/2;
+  }
+  report();
+}
+
+function reset() {
+  keys.clear();
+  sceneId = 'courtyard';
+  area = courtyard;
+  position = [...courtyardSpawn];
+  angle = -Math.PI/2;
+  message = '';
+  report();
+}
+
+function move(dt) {
+  angle += ((keys.has('ArrowRight') ? 1 : 0)-(keys.has('ArrowLeft') ? 1 : 0))*dt*2;
+  const forward = Number(keys.has('w') || keys.has('ArrowUp')) - Number(keys.has('s') || keys.has('ArrowDown'));
+  const side = Number(keys.has('d'))-Number(keys.has('a'));
+  if (!forward && !side) return;
+  message = '';
+  const distance = 2.5*dt/Math.hypot(forward,side);
+  const x = position[0] + (Math.cos(angle)*forward-Math.sin(angle)*side)*distance;
+  const y = position[1] + (Math.sin(angle)*forward+Math.cos(angle)*side)*distance;
+  if (canMove(area,position,[x,position[1]])) position[0] = x;
+  if (canMove(area,position,[position[0],y])) position[1] = y;
+}
+
+function render() {
+  const {width,height} = canvas;
+  const horizon = height*.49;
+  const outdoor = sceneId === 'courtyard';
+  const backdrop = ctx.createLinearGradient(0,0,0,height);
+  backdrop.addColorStop(0,outdoor ? '#73a4ad' : '#484133');
+  backdrop.addColorStop(.49,outdoor ? '#e1ceb0' : '#89775c');
+  backdrop.addColorStop(.50,outdoor ? '#8f8168' : '#755b43');
+  backdrop.addColorStop(1,outdoor ? '#c3aa83' : '#b08159');
+  ctx.fillStyle = backdrop;
+  ctx.fillRect(0,0,width,height);
+  const solids = new Map(area.walls.filter(wall => wall[3] === undefined && wall[4] === undefined)
+    .map(([x,y,kind]) => [x+','+y,kind]));
+  const extendedSolids = area.walls.filter(wall => wall[3] !== undefined || wall[4] !== undefined);
+  const depth = [];
+  const focal = width*.76;
+  const strip = 4;
+  for (let column=0;column<width;column+=strip) {
+    const offset = Math.atan((column+strip/2-width/2)/focal);
+    const direction = angle+offset;
+    const dx = Math.cos(direction), dy = Math.sin(direction);
+    let tx,ty,hit;
+    let distance = .05;
+    for (;distance<22;distance+=.035) {
+      tx = position[0]+dx*distance;
+      ty = position[1]+dy*distance;
+      if (tx<0 || ty<0 || tx>=area.width || ty>=area.height) { hit='boundary'; break; }
+      hit=solids.get(Math.floor(tx)+','+Math.floor(ty));
+      if (!hit) {
+        const wall = extendedSolids.find(([x,y,,wallWidth=1,wallHeight=1]) =>
+          tx>=x && tx<=x+wallWidth && ty>=y && ty<=y+wallHeight);
+        if (wall) hit=wall[2];
+      }
+      if (hit) break;
+    }
+    const z = distance*Math.cos(offset);
+    depth.push(z);
+    if (!hit) continue;
+    const size = focal/Math.max(.07,z);
+    const top = horizon-size*(outdoor ? .95 : .66);
+    const base = horizon+size*.53;
+    const surface = Math.abs(tx-Math.round(tx)) < Math.abs(ty-Math.round(ty)) ? ty : tx;
+    const hue = palette[hit];
+    const shade = Math.max(.35,1-z*.058) * (.91+.09*Math.cos(surface*24));
+    ctx.fillStyle = 'rgb('+hue.map(c=>Math.round(c*shade)).join(',')+')';
+    ctx.fillRect(column,top,strip,base-top);
+    ctx.fillStyle = 'rgba(36,24,16,.30)';
+    for (const fraction of [.10,.48,.68,.91]) ctx.fillRect(column,top+(base-top)*fraction,strip,Math.min(3,size*.024));
+    if ((hit==='book'||hit==='cafe') && Math.abs(tx-(hit==='book' ? 2.5 : 9.5))<.37 && ty>.85) {
+      ctx.fillStyle = hit==='book' ? '#31574e' : '#6d3932';
+      ctx.fillRect(column,top+(base-top)*.37,strip,(base-top)*.63);
+    }
+  }
+  const targets = outdoor ? Object.values(venues).map(v => [v.outside,v.title]) : [[area.exit,'Exit']];
+  for (const [[x,y],label] of targets) {
+    const dx=x-position[0], dy=y-position[1];
+    const z=dx*Math.cos(angle)+dy*Math.sin(angle);
+    if (z<.08) continue;
+    const screen=width/2+(-dx*Math.sin(angle)+dy*Math.cos(angle))*focal/z;
+    if (screen<20 || screen>width-20 || depth[Math.floor(screen/strip)] < z-.08) continue;
+    const floor = Math.min(height-12,horizon+focal*.53/z);
+    const half = Math.min(48,focal*.19/z);
+    ctx.fillStyle='#cfb975';
+    ctx.fillRect(screen-half,floor-5,half*2,5);
+    ctx.font='bold 15px system-ui';
+    ctx.textAlign='center';
+    ctx.fillStyle='#202925';
+    ctx.fillRect(screen-45,Math.max(16,horizon-34),90,25);
+    ctx.fillStyle='#fff1d2';
+    ctx.fillText(label,screen,Math.max(34,horizon-16));
+  }
+}
+
+function frame(now) {
+  const dt = lastFrame === undefined ? 0 : Math.min((now-lastFrame)/1000,.032);
+  lastFrame=now;
+  move(dt);
+  render();
+  report();
+  requestAnimationFrame(frame);
+}
+
+canvas.addEventListener('keydown',event => {
+  const key = event.key.length===1 ? event.key.toLowerCase() : event.key;
+  if (!['w','a','s','d','e','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(key)) return;
+  event.preventDefault();
+  if (key==='e') { if (!event.repeat) enterOrLeave(); }
+  else keys.add(key);
+});
+canvas.addEventListener('keyup',event => keys.delete(event.key.length===1 ? event.key.toLowerCase() : event.key));
+canvas.addEventListener('blur',() => keys.clear());
+choose.addEventListener('change',reset);
+document.getElementById('reset').addEventListener('click',() => { reset(); canvas.focus(); });
+document.getElementById('verify').addEventListener('click',() => { message=verify(); report(); });
+reset();
+requestAnimationFrame(frame);
+</script>
+</html>
+
+
